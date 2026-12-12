@@ -16,8 +16,8 @@ import { dirname, isAbsolute, join, relative } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { testEach } from '../../../tools/test-each/test-each.ts';
-import { testFor } from '../../../tools/test-each/test-for.ts';
+import { muirTestEach, muirTestFor } from '@muirjs/madrox-node-test';
+
 import {
   MANIFEST_PATH,
   advanceBaseline,
@@ -107,11 +107,11 @@ describe('readUpstream', () => {
     assert.deepEqual(readUpstream(fakeGit(JSON.stringify({ name: 'thermos', version: '1.2.0' }))), UPSTREAM);
   });
 
-  testEach([`${COMMIT}\n`, `x${COMMIT}`, COMMIT.slice(0, 7), 'cursor/main'])('rejects %j as the commit', (commit) => {
+  muirTestEach([`${COMMIT}\n`, `x${COMMIT}`, COMMIT.slice(0, 7), 'cursor/main'])('rejects %j as the commit', (commit) => {
     assert.throws(() => readUpstream(fakeGit(JSON.stringify({ version: '1.2.0' }), commit)), /not a commit SHA/);
   });
 
-  testEach([{ name: 'thermos' }, { version: '' }, { version: 1 }])('rejects the upstream manifest %j', (manifest) => {
+  muirTestEach([{ name: 'thermos' }, { version: '' }, { version: 1 }])('rejects the upstream manifest %j', (manifest) => {
     assert.throws(() => readUpstream(fakeGit(JSON.stringify(manifest))), /has no version/);
   });
 });
@@ -140,7 +140,7 @@ describe('withUpstream', () => {
     assert.equal(withUpstream(committed, current), committed);
   });
 
-  testEach([{ name: 'thermos' }, { metadata: null }, { metadata: [] }])('rejects the manifest %j', (manifest) => {
+  muirTestEach([{ name: 'thermos' }, { metadata: null }, { metadata: [] }])('rejects the manifest %j', (manifest) => {
     assert.throws(() => withUpstream(JSON.stringify(manifest), UPSTREAM), /no metadata object/);
   });
 });
@@ -227,7 +227,7 @@ describe('command line', () => {
     return spawnSync(process.execPath, [scriptPath], { cwd: tmpdir(), encoding: 'utf8' });
   }
 
-  testFor([
+  muirTestFor([
     { started: 'directly', path: ({ script }: ReturnType<typeof setup>) => script },
     {
       started: 'through a junction or symlink',
@@ -253,6 +253,20 @@ describe('command line', () => {
     writeFileSync(importer, `await import(${JSON.stringify(pathToFileURL(script).href)});\n`);
 
     const result = runNode(importer);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, '');
+    assert.equal(readFileSync(manifestPath, 'utf8'), MANIFEST);
+  });
+
+  it('does nothing when code that node --eval runs imports it, with no script path', (t) => {
+    const { script, manifestPath } = setup(t);
+
+    const result = spawnSync(
+      process.execPath,
+      ['--input-type=module', '--eval', `await import(${JSON.stringify(pathToFileURL(script).href)});`],
+      { cwd: tmpdir(), encoding: 'utf8' },
+    );
 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, '');

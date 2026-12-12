@@ -20,8 +20,8 @@
   "include": [
     ".claude/skills/**/*.ts",
     "tools/**/*.ts",
+    "stryker.base.mjs",
     "stryker.config.mjs",
-    "stryker.test-each.config.mjs",
     "stryker.test-code.config.mjs",
     "eslint.config.mjs"
   ]
