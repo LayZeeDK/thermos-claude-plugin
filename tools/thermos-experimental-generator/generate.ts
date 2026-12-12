@@ -33,10 +33,9 @@ export function parse(path: string, text: string): string[] {
   return normalized.slice(frontmatter.length).split('\n');
 }
 
-/** Index of the one line at or after `from` that starts with `prefix`. */
-// Stryker disable next-line MuirProteusJsNumericLiteral: every index is at least 0, so a default of -1 selects the same lines.
-function findLine(lines: readonly string[], prefix: string, source: string, from = 0): number {
-  const matches = lines.flatMap((line, i) => (i >= from && line.startsWith(prefix) ? [i] : []));
+/** Index of the one line that starts with `prefix`. */
+function findLine(lines: readonly string[], prefix: string, source: string): number {
+  const matches = lines.flatMap((line, i) => (line.startsWith(prefix) ? [i] : []));
 
   if (matches.length !== 1) {
     throw new Error(`${source}: ${matches.length} lines start with ${JSON.stringify(prefix)}, not 1`);
@@ -66,13 +65,17 @@ export function applyEdits(source: string, text: string, edits: readonly Edit[])
     const lines = current.split('\n');
 
     if ('after' in edit) {
-      // Stryker disable next-line MuirProteusJsNumericLiteral: splice treats a negative deleteCount as 0.
-      lines.splice(findLine(lines, edit.after, source) + 1, 0, ...edit.insert);
+      lines.splice(
+        findLine(lines, edit.after, source) + 1,
+        // Stryker disable next-line MuirProteusJsNumericLiteral: splice treats a negative deleteCount as 0.
+        0,
+        ...edit.insert,
+      );
     } else if ('line' in edit) {
       lines.splice(findLine(lines, edit.line, source), 1, ...edit.to);
     } else {
       const start = findLine(lines, edit.section, source);
-      const end = findLine(lines, edit.until, source, start + 1);
+      const end = start + 1 + findLine(lines.slice(start + 1), edit.until, source);
       const actual = sha256(lines.slice(start, end).join('\n'));
 
       if (actual !== edit.sha256) {
