@@ -1,0 +1,41 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Version updates only; security updates are not delayed.
+    cooldown:
+      default-days: 1
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      # Kept at the oldest Node.js major that package.json engines allows.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # Moved by hand together: @muirjs is 0.x, so a minor breaks, and its
+      # stryker-<major> and node-<major> dist-tags pick the release, while
+      # Dependabot only follows latest. Drop the minor ignore once @muirjs leaves 0.x.
+      - dependency-name: '@stryker-mutator/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@muirjs/*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+    groups:
+      # The runner and mutators peer-depend on Stryker core, so they move together.
+      stryker:
+        patterns: ['@stryker-mutator/*', '@muirjs/*']
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: ['*']
+        update-types: [minor, patch]
