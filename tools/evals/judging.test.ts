@@ -10,6 +10,7 @@ describe('scrub', () => {
     ['`thermos:thermo-nuclear-reviewer` found', 'a reviewer found'],
     ['thermos-experimental:claude-thermo-nuclear-code-quality-reviewer said', 'a reviewer said'],
     ['the claude-thermo-nuclear-review rubric', 'the a reviewer rubric'],
+    ['`thermo-nuclear-reviewer` said', 'a reviewer said'],
     ['Thermo-Nuclear Code Quality Reviewer: ok', 'Review: ok'],
     ['thermonuclear review done', 'Review done'],
     ['thermo nuclear', 'Review'],
@@ -27,8 +28,7 @@ describe('labelRuns', () => {
 
     assert.deepEqual(labelRuns([...ids].reverse()), labelled);
     assert.deepEqual(labelled.map(([label]) => label), ['R01', 'R02', 'R03', 'R04']);
-    assert.deepEqual(labelled.map(([, id]) => id).sort(), ids);
-    assert.notDeepEqual(labelled.map(([, id]) => id), ids);
+    assert.deepEqual(labelled.map(([, id]) => id), ['a/1', 'd/1', 'b/1', 'c/1']);
     assert.equal(labelRuns(Array.from({ length: 12 }, (_, index) => `r${index}`))[9]?.[0], 'R10');
   });
 });
@@ -96,6 +96,7 @@ describe('parseVerdicts', () => {
     [{ issues: [], runs: [] }, 'verdicts: expected issues and runs'],
     [{ issues: [{ verdict: 'REFUTED', severity: null }], runs: {} }, 'issues[0]: expected an object with an id'],
     [{ issues: ['I1'], runs: {} }, 'issues[0]: expected an object with an id'],
+    [{ issues: [null], runs: {} }, 'issues[0]: expected an object with an id'],
     [{ issues: [{ id: 'I1', verdict: 'CONFIRMED', severity: null }], runs: {} }, 'issues[0]: a CONFIRMED issue needs a severity, any other verdict a null one'],
     [{ issues: [{ id: 'I1', verdict: 'CONFIRMED', severity: 'major' }], runs: {} }, 'issues[0]: a CONFIRMED issue needs a severity, any other verdict a null one'],
     [{ issues: [{ id: 'I1', verdict: 'REFUTED', severity: 'low' }], runs: {} }, 'issues[0]: a CONFIRMED issue needs a severity, any other verdict a null one'],

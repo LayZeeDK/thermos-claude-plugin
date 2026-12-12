@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 /** Removes the names that tell which arm wrote a report, for diffs that do not change the Thermos plugins themselves. */
 export function scrub(text: string): string {
   return text
@@ -7,27 +9,24 @@ export function scrub(text: string): string {
     .replace(/\bthermos(?:-experimental|-claude)?\b/gi, 'the review');
 }
 
-/** Run ids in a stable shuffled order, labelled R01, R02, ...; the same ids always get the same labels. */
+/** Run ids in a stable shuffled order (by the SHA-256 of each id), labelled R01, R02, ...; the same ids always get the same labels. */
 export function labelRuns(ids: readonly string[]): [label: string, id: string][] {
-  let seed = 7;
-
-  return [...ids]
-    .sort()
-    .map((id) => {
-      seed = (seed * 16807) % 2147483647;
-
-      return { id, key: seed };
-    })
-    .sort((a, b) => a.key - b.key)
+  return ids
+    .map((id) => ({ id, key: createHash('sha256').update(id).digest('hex') }))
+    .sort((a, b) => a.key.localeCompare(b.key))
     .map(({ id }, index) => [`R${String(index + 1).padStart(2, '0')}`, id]);
 }
 
 export type Severity = 'high' | 'medium' | 'low';
 
-export interface Issue {
-  readonly id: string;
-  readonly verdict: 'CONFIRMED' | 'REFUTED' | 'UNVERIFIABLE';
-  readonly severity: Severity | null;
+export type Issue =
+  | { readonly id: string; readonly verdict: 'CONFIRMED'; readonly severity: Severity }
+  | { readonly id: string; readonly verdict: 'REFUTED' | 'UNVERIFIABLE'; readonly severity: null };
+
+type ConfirmedIssue = Extract<Issue, { verdict: 'CONFIRMED' }>;
+
+function isConfirmed(issue: Issue): issue is ConfirmedIssue {
+  return issue.verdict === 'CONFIRMED';
 }
 
 export interface JudgedRun {
@@ -124,14 +123,14 @@ function isMediumPlus(issue: Issue): boolean {
   return issue.severity === 'high' || issue.severity === 'medium';
 }
 
-function weight(issue: Issue): number {
-  return issue.severity === null ? 0 : WEIGHT[issue.severity];
+function weight(issue: ConfirmedIssue): number {
+  return WEIGHT[issue.severity];
 }
 
 /** One row per judged run of a diff, mapping each label back to its run id. */
 export function scoreDiff(verdicts: Verdicts, labels: Readonly<Record<string, string>>): Row[] {
   const byId = new Map(verdicts.issues.map((issue) => [issue.id, issue]));
-  const confirmed = verdicts.issues.filter((issue) => issue.verdict === 'CONFIRMED');
+  const confirmed = verdicts.issues.filter(isConfirmed);
   const wTotal = confirmed.reduce((sum, issue) => sum + weight(issue), 0);
   const mediumPlusTotal = confirmed.filter(isMediumPlus).length;
 
@@ -151,7 +150,7 @@ export function scoreDiff(verdicts: Verdicts, labels: Readonly<Record<string, st
 
       return issue;
     });
-    const hits = found.filter((issue) => issue.verdict === 'CONFIRMED');
+    const hits = found.filter(isConfirmed);
     const misses = found.filter((issue) => issue.verdict === 'REFUTED');
     const claimed = (list: readonly Issue[]): number => list.reduce((sum, issue) => sum + WEIGHT[run.claimed[issue.id] ?? 'low'], 0);
 

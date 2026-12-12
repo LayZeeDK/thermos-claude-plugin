@@ -36,6 +36,9 @@ describe('finalReport', () => {
     [[assistant(handback('pointer')), assistant(text('the full report text'))].join('\n'), 'the full report text'],
     [[assistant(handback('one')), assistant(handback('two!'))].join('\n'), 'two!'],
     [assistant(handback('same'), text('same')), 'same'],
+    [assistant(handback('abc'), text('xyz')), 'abc'],
+    [assistant(handback('first'), handback(7)), 'first'],
+    [assistant(null, text('after a null block')), 'after a null block'],
     [assistant(handback(7), { type: 'tool_use', name: 'Other', input: { message: 'not a report' } }, { type: 'tool_use', name: 'SubagentHandback' }), null],
     [JSON.stringify({ type: 'user', message: { content: [text('user text')] } }), null],
     [JSON.stringify({ type: 'assistant', message: { content: 'plain' } }), null],
@@ -69,7 +72,8 @@ describe('reviewerReports', () => {
         writeFileSync(join(root, `${name}.jsonl`), jsonl);
       }
     };
-    write('agent-b', { agentType: 'thermos:thermo-nuclear-reviewer', model: 'claude-opus-5-5' }, assistant(text('bugs')));
+    // Code-unit order puts agent-B first; Windows lists the folder case-insensitively, with agent-a first.
+    write('agent-B', { agentType: 'thermos:thermo-nuclear-reviewer', model: 'claude-opus-5-5' }, assistant(text('bugs')));
     write('agent-a', { agentType: 'thermos:thermo-nuclear-code-quality-reviewer' }, assistant(text('quality')));
     write('agent-c', { agentType: 'Explore', model: 'claude-haiku-5-5' }, assistant(text('search')));
     write('agent-d', { agentType: 'thermos:thermo-nuclear-reviewer', model: 7 });
@@ -78,8 +82,8 @@ describe('reviewerReports', () => {
     writeFileSync(join(root, 'agent-g.jsonl'), assistant(text('no meta')));
 
     assert.deepEqual(reviewerReports(root, /thermo-nuclear/), [
-      { agentType: 'thermos:thermo-nuclear-code-quality-reviewer', model: null, report: 'quality' },
       { agentType: 'thermos:thermo-nuclear-reviewer', model: 'claude-opus-5-5', report: 'bugs' },
+      { agentType: 'thermos:thermo-nuclear-code-quality-reviewer', model: null, report: 'quality' },
       { agentType: 'thermos:thermo-nuclear-reviewer', model: null, report: null },
     ]);
   });

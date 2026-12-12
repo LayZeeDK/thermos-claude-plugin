@@ -138,6 +138,7 @@ describe('isLimitStop', () => {
     ["You've hit your session limit · resets 3pm", true],
     ['  You’ve hit your weekly limit\n', true],
     ['Review done. You have hit your limit', false],
+    ["The finding quotes \"You've hit your session limit\" from the CLI.", false],
     ["You've hit your stride", false],
     ['', false],
   ])('%j -> %j', (result, expected) => {

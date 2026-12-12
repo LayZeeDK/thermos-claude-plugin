@@ -10,6 +10,7 @@ function contentBlocks(line: string): Record<string, unknown>[] {
 
   try {
     entry = JSON.parse(line);
+    // Stryker disable next-line BlockStatement: an empty catch leaves entry undefined, which the next check returns [] for.
   } catch {
     return [];
   }
@@ -30,12 +31,12 @@ function contentBlocks(line: string): Record<string, unknown>[] {
 export function finalReport(jsonl: string): string | null {
   const blocks = jsonl.split('\n').flatMap(contentBlocks);
   const handback = blocks
-    .filter((block) => block['type'] === 'tool_use' && block['name'] === 'SubagentHandback')
+    .filter((block) => block['name'] === 'SubagentHandback')
     .map((block) => (isRecord(block['input']) ? block['input']['message'] : undefined))
     .filter((message) => typeof message === 'string')
     .at(-1);
   const text = blocks
-    .map((block) => (block['type'] === 'text' ? block['text'] : undefined))
+    .map((block) => block['text'])
     .filter((value) => typeof value === 'string' && value.trim() !== '')
     .at(-1);
   const candidates = [handback, text].filter((value) => typeof value === 'string');
@@ -72,7 +73,7 @@ export function reviewerReports(subagentsDir: string, agentType: RegExp): Review
       }
 
       const model = isRecord(meta) && typeof meta['model'] === 'string' ? meta['model'] : null;
-      const transcript = join(subagentsDir, name.replace(/\.meta\.json$/, '.jsonl'));
+      const transcript = join(subagentsDir, `${name.slice(0, -'.meta.json'.length)}.jsonl`);
       const report = existsSync(transcript) ? finalReport(readFileSync(transcript, 'utf8')) : null;
 
       return [{ agentType: type, model, report }];
