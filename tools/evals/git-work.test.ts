@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { changes, git, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
+import { changes, git, githubRemote, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
 import type { Case } from './matrix.ts';
 
 // The fixtures run git without the user's global config, whose hooks start a shell on every commit and checkout.
@@ -14,7 +14,10 @@ writeFileSync(gitConfig, '');
 process.env['GIT_CONFIG_GLOBAL'] = gitConfig;
 process.env['GIT_CONFIG_NOSYSTEM'] = '1';
 
-/** A repository with three commits: base, a change to the plugin, and a later commit a reviewer must not see. */
+/**
+ * A repository with four commits: one before the base, the base, a change to the plugin, and a later commit a reviewer
+ * must not see.
+ */
 function setup(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'evals-git-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -30,6 +33,8 @@ function setup(t: TestContext) {
 
     return git(repo, ['rev-parse', 'HEAD']);
   };
+  writeFileSync(join(repo, 'first.txt'), 'before the base\n');
+  commit('first');
   writeFileSync(join(repo, 'plugins', 'p', 'plugin.json'), '{"v":1}\n');
   writeFileSync(join(repo, 'plugins', 'p', 'skills', 's', 'SKILL.md'), 'old\n');
   writeFileSync(join(repo, 'other.txt'), 'x\n');
@@ -70,6 +75,18 @@ describe('stageArm', () => {
     assert.equal(existsSync(join(dest, 'stale.txt')), false);
   });
 
+  it('writes a file larger than the default output buffer', (t) => {
+    const { root, repo } = setup(t);
+    const big = 'x'.repeat(2 * 1024 * 1024);
+    writeFileSync(join(repo, 'plugins', 'p', 'big.txt'), big);
+    git(repo, ['add', '-A']);
+    git(repo, ['commit', '--quiet', '-m', 'big']);
+
+    stageArm(repo, git(repo, ['rev-parse', 'HEAD']), 'plugins/p', join(root, 'arm'));
+
+    assert.equal(readFileSync(join(root, 'arm', 'big.txt'), 'utf8'), big);
+  });
+
   it('refuses a folder the commit does not have', (t) => {
     const { root, repo, base } = setup(t);
 
@@ -91,6 +108,20 @@ describe('prepareCheckout', { concurrency: true }, () => {
     assert.equal(git(dest, ['rev-list', '--count', 'HEAD']), '2');
     assert.equal(changes(dest), '');
     assert.equal(existsSync(`${dest}.partial`), false);
+  });
+
+  it('creates missing parent folders and replaces a partial checkout', (t) => {
+    const { root, entry, remote, head } = setup(t);
+    const dest = join(root, 'repos', 'c1');
+    const otherDest = join(root, 'checkout');
+    mkdirSync(`${otherDest}.partial`);
+    writeFileSync(join(`${otherDest}.partial`, 'stale.txt'), 'x');
+
+    prepareCheckout(entry, dest, remote);
+    prepareCheckout(entry, otherDest, remote);
+
+    assert.equal(git(dest, ['rev-parse', 'HEAD']), head);
+    assert.equal(existsSync(join(otherDest, 'stale.txt')), false);
   });
 
   it('runs the install command in the new checkout', (t) => {
@@ -129,6 +160,12 @@ describe('prepareCheckout', { concurrency: true }, () => {
     assert.equal(existsSync(join(dest, 'marker')), true);
     git(dest, ['-c', 'advice.detachedHead=false', 'checkout', '--quiet', base]);
     assert.throws(() => prepareCheckout(entry, dest, remote), { message: `${dest} is at ${base}, not ${entry.head}` });
+  });
+});
+
+describe('githubRemote', () => {
+  it('is the HTTPS clone URL of the repository', () => {
+    assert.equal(githubRemote('org/repo.js'), 'https://github.com/org/repo.js.git');
   });
 });
 

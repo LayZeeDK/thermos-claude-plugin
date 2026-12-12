@@ -4,10 +4,17 @@ import { dirname, join, relative } from 'node:path';
 
 import type { Case } from './matrix.ts';
 
-const MAX_BUFFER = 256 * 1024 * 1024;
+function gitBytes(cwd: string, args: readonly string[]): Buffer {
+  // Stryker disable next-line BooleanLiteral: a child that is not detached shares the parent's console, so there is no window to hide.
+  return execFileSync('git', ['-C', cwd, ...args], { maxBuffer: Infinity, windowsHide: true });
+}
 
 export function git(cwd: string, args: readonly string[]): string {
-  return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: MAX_BUFFER, windowsHide: true }).trim();
+  return gitBytes(cwd, args).toString('utf8').trim();
+}
+
+export function githubRemote(repo: string): string {
+  return `https://github.com/${repo}.git`;
 }
 
 /**
@@ -31,7 +38,7 @@ export function stageArm(repo: string, sha: string, dir: string, dest: string): 
   for (const file of files) {
     const target = join(partial, relative(dir, file));
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, execFileSync('git', ['-C', repo, 'show', `${sha}:${file}`], { maxBuffer: MAX_BUFFER, windowsHide: true }));
+    writeFileSync(target, gitBytes(repo, ['show', `${sha}:${file}`]));
   }
 
   renameSync(partial, dest);
@@ -52,7 +59,7 @@ export function resetCheckout(checkout: string): void {
  * Makes `dest` a checkout of the case's head that holds the base and the commits between, and nothing later, so a
  * reviewer cannot read the fixes that the judging scores against. An existing checkout must already be at the head.
  */
-export function prepareCheckout(entry: Case, dest: string, remote = `https://github.com/${entry.repo}.git`): void {
+export function prepareCheckout(entry: Case, dest: string, remote: string): void {
   if (existsSync(dest)) {
     const head = git(dest, ['rev-parse', 'HEAD']);
 
@@ -72,6 +79,7 @@ export function prepareCheckout(entry: Case, dest: string, remote = `https://git
   git(partial, ['cat-file', '-e', `${entry.base}^{commit}`]);
 
   if (entry.install !== undefined) {
+    // Stryker disable next-line BooleanLiteral: a child that is not detached shares the parent's console, so there is no window to hide.
     const result = spawnSync(entry.install, { cwd: partial, shell: true, stdio: 'inherit', windowsHide: true });
 
     if (result.status !== 0) {

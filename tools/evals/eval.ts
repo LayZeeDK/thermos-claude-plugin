@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { changes, git, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
+import { changes, git, githubRemote, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
 import { labelRuns, parseVerdicts, pool, scoreDiff, scrub, type Row } from './judging.ts';
 import { ARMS, ROUND_NAMES, isLimitStop, parseCases, planRuns, prompt, scope, type Arm, type Case, type Round, type Run } from './matrix.ts';
 import { findSubagentsDir, reviewerReports } from './transcript.ts';
@@ -56,7 +56,7 @@ function readJson(path: string): unknown {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return value instanceof Object && !Array.isArray(value);
 }
 
 /**
@@ -108,7 +108,7 @@ export function readSession(path: string): Session {
   try {
     output = typeof record['stdout'] === 'string' ? JSON.parse(record['stdout']) : null;
   } catch {
-    output = null;
+    // Unparsable output leaves output null.
   }
 
   const result = isRecord(output) ? output : {};
@@ -183,6 +183,7 @@ export async function runAll(ctx: Context, round: Round, only: RegExp, concurren
   const runs = selectRuns(ctx, round, only);
   const plugins = new Map(
     ARMS.map((arm) => {
+      // Stryker disable next-line StringLiteral: armShas returns a commit for every arm or throws, so the fallback is never used.
       const sha = shas.get(arm.name) ?? '';
       const dest = armDir(ctx, arm, sha);
       ctx.stage(sha, arm.dir, dest);
@@ -200,6 +201,7 @@ export async function runAll(ctx: Context, round: Round, only: RegExp, concurren
           break;
         }
 
+        // Stryker disable next-line StringLiteral: plugins holds every arm of ARMS, which planRuns draws from, so the fallback is never used.
         const outcome = await runOne(ctx, round, run, plugins.get(run.arm.name) ?? '');
         outcomes.push(outcome);
         stopped ||= outcome === 'limit';
@@ -246,7 +248,7 @@ export function writeReports(ctx: Context, round: Round): string[] {
     const subagents = session.sessionId === null ? null : findSubagentsDir(ctx.projectsRoot, session.sessionId);
     const reports = subagents === null ? [] : reviewerReports(subagents, /thermo-nuclear/);
     writeFileSync(join(dir, 'reports.md'), reports.map((report) => `## Reviewer report\n\n${report.report ?? '(no report)'}`).join('\n\n---\n\n'));
-    const short = reports.filter((report) => (report.report ?? '').length < 200);
+    const short = reports.filter((report) => report.report === null || report.report.length < 200);
 
     if (reports.length === 2 && short.length === 0) {
       return [];
@@ -365,10 +367,10 @@ export async function main(argv: readonly string[], ctx: Context): Promise<numbe
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { only: { type: 'string', default: '.' }, concurrency: { type: 'string', default: '2' }, known: { type: 'string' } },
+    options: { only: { type: 'string' }, concurrency: { type: 'string', default: '2' }, known: { type: 'string' } },
   });
   const [command, round] = positionals;
-  const only = new RegExp(values.only);
+  const only = new RegExp(values.only ?? '');
   const concurrency = Number(values.concurrency);
 
   if (!isRoundName(round) || !Number.isInteger(concurrency) || concurrency < 1) {
@@ -437,27 +439,35 @@ export async function main(argv: readonly string[], ctx: Context): Promise<numbe
   }
 }
 
-/* Stryker disable all: the process entry point, exercised by the pilot run, not by unit tests. */
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+/** The context the command line runs with: real git, GitHub checkouts and run-slim sessions. */
+export function liveContext(
+  env: Readonly<Record<string, string | undefined>>,
+  home: string,
+  runSlim = join(home, '.claude', 'references', 'slim-claude-p', 'run-slim.ts'),
+): Context {
   const repoRoot = join(import.meta.dirname, '..', '..');
-  const runSlim = join(homedir(), '.claude', 'references', 'slim-claude-p', 'run-slim.ts');
-  const ctx: Context = {
+
+  return {
     // On C:, which has room for the cases' dependency installs (the D: Dev Drive had 13 GB free on 2026-12-12).
-    root: process.env['THERMOS_EVALS_ROOT'] ?? 'C:/tmp/slim-claude-p/thermos-evals',
+    root: env['THERMOS_EVALS_ROOT'] ?? 'C:/tmp/slim-claude-p/thermos-evals',
     repoRoot,
     cases: parseCases(readFileSync(join(import.meta.dirname, 'cases.json'), 'utf8')),
-    projectsRoot: join(homedir(), '.claude', 'projects'),
+    projectsRoot: join(home, '.claude', 'projects'),
     runSlim: (args) =>
       new Promise((resolve) => {
+        // Stryker disable next-line BooleanLiteral: a child that is not detached shares the parent's console, so there is no window to hide.
         const child = spawn(process.execPath, [runSlim, ...args], { stdio: 'inherit', windowsHide: true });
         child.on('close', resolve);
       }),
     resolveRef: (ref) => git(repoRoot, ['rev-parse', ref]),
     stage: (sha, dir, dest) => stageArm(repoRoot, sha, dir, dest),
-    prepare: (entry, dest) => prepareCheckout(entry, dest),
+    prepare: (entry, dest) => prepareCheckout(entry, dest, githubRemote(entry.repo)),
     changes,
     reset: resetCheckout,
     log: (line) => console.log(line),
   };
-  process.exitCode = await main(process.argv.slice(2), ctx);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  process.exitCode = await main(process.argv.slice(2), liveContext(process.env, homedir()));
 }

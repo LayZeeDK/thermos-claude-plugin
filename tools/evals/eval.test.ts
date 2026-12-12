@@ -1,13 +1,23 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import { muirTestFor } from '@muirjs/madrox-node-test';
 
-import { armShas, blind, main, readSession, runAll, runDir, score, setAside, status, writeReports, type Context } from './eval.ts';
-import { planRuns, type Case } from './matrix.ts';
+import { armShas, blind, liveContext, main, readSession, runAll, runDir, score, setAside, status, writeReports, type Context } from './eval.ts';
+import { changes, git, resetCheckout } from './git-work.ts';
+import { parseCases, planRuns, type Case } from './matrix.ts';
+
+// The fixtures run git without the user's global config, whose hooks start a shell on every commit and checkout.
+const gitConfig = join(mkdtempSync(join(tmpdir(), 'evals-gitconfig-')), 'config');
+writeFileSync(gitConfig, '');
+process.env['GIT_CONFIG_GLOBAL'] = gitConfig;
+process.env['GIT_CONFIG_NOSYSTEM'] = '1';
+const script = join(import.meta.dirname, 'eval.ts');
 
 const BASE = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
@@ -41,6 +51,7 @@ function setup(t: TestContext, replies: (call: number) => Reply = () => ({})) {
   ];
   const calls: string[][] = [];
   const lines: string[] = [];
+  const prepared: string[] = [];
   const ctx: Context = {
     root: join(tmp, 'evals'),
     repoRoot: repo,
@@ -66,13 +77,16 @@ function setup(t: TestContext, replies: (call: number) => Reply = () => ({})) {
       mkdirSync(dest, { recursive: true });
       writeFileSync(join(dest, 'arm.txt'), `${dir}@${sha}`);
     },
-    prepare: (entry, dest) => mkdirSync(dest, { recursive: true }),
+    prepare: (entry, dest) => {
+      prepared.push(`${entry.key} ${dest}`);
+      mkdirSync(dest, { recursive: true });
+    },
     changes: (checkout) => dirty.get(checkout) ?? '',
     reset: (checkout) => dirty.delete(checkout),
     log: (line) => lines.push(line),
   };
 
-  return { ctx, calls, lines, repo, base, head, refs, dirty };
+  return { ctx, calls, lines, prepared, repo, base, head, refs, dirty };
 }
 
 function result(ctx: Context, id: string, round: 'default' | 'low' = 'default'): Record<string, unknown> {
@@ -84,11 +98,13 @@ function result(ctx: Context, id: string, round: 'default' | 'low' = 'default'):
 
 describe('runAll', { concurrency: true }, () => {
   it('runs every review once, staging each arm at its commit, and skips finished runs', async (t) => {
-    const { ctx, calls } = setup(t);
+    const { ctx, calls, prepared } = setup(t);
 
     assert.deepEqual(await runAll(ctx, 'default', /^c1\//, 2), Array(8).fill('ran'));
 
     assert.equal(calls.length, 8);
+    assert.deepEqual(new Set(prepared), new Set([`c1 ${join(ctx.root, 'repos', 'c1')}`]));
+    assert.equal(status(ctx, 'default', /^c1\/thermos\/opus\/run-1$/)[0], 'done    c1/thermos/opus/run-1');
     const first = calls[0] ?? [];
     const plugin = first[first.indexOf('--plugin-dir') + 1] ?? '';
     assert.equal(plugin, join(ctx.root, 'arms', `thermos-${'1'.repeat(12)}`));
@@ -128,15 +144,16 @@ describe('runAll', { concurrency: true }, () => {
 
   it('stops starting runs after a usage-limit stop and keeps that session aside', async (t) => {
     const { ctx, calls, lines, dirty } = setup(t, (call) =>
-      call === 1 ? { result: "You've hit your session limit", isError: true, status: 1, write: 'half.txt' } : {},
+      call <= 2 ? { result: "You've hit your session limit", isError: true, status: 1, write: 'half.txt' } : {},
     );
 
     assert.deepEqual(await runAll(ctx, 'default', /./, 1), ['limit']);
+    assert.deepEqual(await runAll(ctx, 'default', /./, 1), ['limit']);
 
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     const dir = join(ctx.root, 'default', 'c1', 'thermos', 'opus', 'run-1');
-    assert.deepEqual(readdirSync(dir).sort(), ['prompt.md', 'session-limit-1.json']);
-    assert.deepEqual(lines, ['limit c1/thermos/opus/run-1']);
+    assert.deepEqual(readdirSync(dir).sort(), ['prompt.md', 'session-limit-1.json', 'session-limit-2.json']);
+    assert.deepEqual(lines, ['limit c1/thermos/opus/run-1', 'limit c1/thermos/opus/run-1']);
     assert.equal(status(ctx, 'default', /run-1$/)[0], 'limit   c1/thermos/opus/run-1');
     assert.equal(dirty.size, 0);
   });
@@ -151,10 +168,12 @@ describe('runAll', { concurrency: true }, () => {
   });
 
   it('records a failed session, its changes to the checkout, and cleans the checkout', async (t) => {
-    const { ctx, dirty } = setup(t, () => ({ isError: true, status: 1, write: 'note.txt' }));
+    const { ctx, dirty, lines } = setup(t, (call) => (call === 1 ? { isError: true, status: 1, write: 'note.txt' } : { raw: '{}' }));
 
     assert.deepEqual(await runAll(ctx, 'low', /thermos\/opus/, 1), ['failed']);
+    assert.deepEqual(await runAll(ctx, 'low', /thermos-claude\/opus/, 1), ['failed']);
 
+    assert.deepEqual(lines, ['failed c1/thermos/opus/run-1 $1.5', 'failed c1/thermos-claude/opus/run-1 $?']);
     assert.equal(result(ctx, 'c1/thermos/opus/run-1', 'low')['checkoutChanges'], '?? note.txt');
     assert.equal(result(ctx, 'c1/thermos/opus/run-1', 'low')['effort'], 'low');
     assert.equal(dirty.size, 0);
@@ -221,6 +240,8 @@ describe('readSession', () => {
     assert.deepEqual(readSession(path), empty);
     writeFileSync(path, '[]');
     assert.deepEqual(readSession(path), empty);
+    writeFileSync(path, 'null');
+    assert.deepEqual(readSession(path), empty);
     writeFileSync(path, JSON.stringify({ stdout: JSON.stringify({ result: 3, is_error: 'no', total_cost_usd: '1', session_id: 4 }) }));
     assert.deepEqual(readSession(path), empty);
   });
@@ -276,6 +297,9 @@ describe('writeReports', { concurrency: true }, () => {
     const dir = join(ctx.projectsRoot, 'p', 's1', 'subagents');
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'agent-0.meta.json'), JSON.stringify({ agentType: 'thermos:thermo-nuclear-reviewer' }));
+    const unfinished = join(ctx.root, 'low', 'c1', 'thermos', 'sonnet', 'run-1');
+    mkdirSync(unfinished, { recursive: true });
+    writeFileSync(join(unfinished, 'prompt.md'), 'p');
 
     assert.deepEqual(writeReports(ctx, 'low'), ['c1/thermos/opus/run-1: 1 reviewers, 1 without a report']);
     assert.equal(readFileSync(join(ctx.root, 'low', 'c1', 'thermos', 'opus', 'run-1', 'reports.md'), 'utf8'), '## Reviewer report\n\n(no report)');
@@ -315,7 +339,8 @@ describe('blind and score', { concurrency: true }, () => {
     assert.equal(brief.includes('{{'), false);
     assert.equal(brief.includes(`Input directory: \`${join(judge, 'c1')}\``), true);
     assert.equal(brief.includes(`The change: PR #1 of org/app (base ${base.slice(0, 10)}`), true);
-    assert.equal(brief.includes(`; diff it with \`git diff ${base}..HEAD\`.`), true);
+    assert.equal(brief.includes(`head ${'b'.repeat(10)}); diff it with \`git diff ${base}..HEAD\`.`), true);
+    assert.equal(brief.includes(`Your output file: \`${join(judge, 'c1', 'verdicts.json')}\``), true);
     assert.equal(brief.includes(`checkout of the change's head: \`${join(ctx.root, 'repos', 'c1')}\``), true);
     assert.equal(brief.includes(`"diff": "c1"`), true);
     assert.equal(brief.includes(`other review runs: \`${join(known, 'group', 'judge', 'c1', 'verdicts.json')}\``), true);
@@ -325,10 +350,14 @@ describe('blind and score', { concurrency: true }, () => {
   it('finds no prior verdicts when the known folder is missing, and skips cases without reports', async (t) => {
     const { ctx } = await judged(t);
     rmSync(join(ctx.root, 'default', 'c2'), { recursive: true });
+    const unreported = join(ctx.root, 'default', 'c1', 'thermos', 'opus', 'run-2');
+    mkdirSync(unreported, { recursive: true });
+    writeFileSync(join(unreported, 'prompt.md'), 'p');
 
-    blind(ctx, 'default', join(ctx.root, 'missing'));
+    assert.deepEqual(blind(ctx, 'default', join(ctx.root, 'missing')), [join(ctx.root, 'default', 'judge', 'c1', 'brief.md')]);
 
     assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge')).sort(), ['c1', 'mapping.json']);
+    assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge', 'c1')).length, 5);
     assert.equal(readFileSync(join(ctx.root, 'default', 'judge', 'c1', 'brief.md'), 'utf8').includes('other review runs: none.'), true);
   });
 
@@ -403,8 +432,22 @@ describe('main', { concurrency: true }, () => {
   it('prints the status of the selected runs', async (t) => {
     const { ctx, lines } = setup(t);
 
+    const started = join(ctx.root, 'low', 'c1', 'thermos', 'sonnet', 'run-1');
+    mkdirSync(started, { recursive: true });
+    writeFileSync(join(started, 'prompt.md'), 'p');
+
     assert.equal(await main(['status', 'low', '--only', 'sonnet'], ctx), 0);
     assert.deepEqual(lines, ['pending c1/thermos/sonnet/run-1', 'pending c1/thermos-claude/sonnet/run-1']);
+  });
+
+  it('lists every run it sets aside', async (t) => {
+    const { ctx, lines } = setup(t);
+    await main(['run', 'low', '--only', 'opus'], ctx);
+    lines.length = 0;
+
+    await main(['rerun', 'low', '--only', 'opus'], ctx);
+
+    assert.equal(lines[0], 'set aside: c1/thermos/opus/run-1, c1/thermos-claude/opus/run-1');
   });
 
   it('runs with the given concurrency and exits 3 after a limit stop', async (t) => {
@@ -454,5 +497,106 @@ describe('main', { concurrency: true }, () => {
       readFileSync(join(ctx.root, 'low', 'judge', 'c1', 'brief.md'), 'utf8').includes(join(repo, 'plans', 'measurements', 'g', 'judge', 'c1', 'verdicts.json')),
       true,
     );
+  });
+});
+
+describe('liveContext', () => {
+  function live(t: TestContext) {
+    const tmp = mkdtempSync(join(tmpdir(), 'evals-live-'));
+    t.after(() => rmSync(tmp, { recursive: true, force: true }));
+    const fakeRunSlim = join(tmp, 'run-slim.ts');
+    writeFileSync(fakeRunSlim, 'process.exitCode = process.argv.length + 2;\n');
+
+    return { tmp, ctx: liveContext({ THERMOS_EVALS_ROOT: join(tmp, 'root') }, join(tmp, 'home'), fakeRunSlim) };
+  }
+
+  it('reads the root from THERMOS_EVALS_ROOT, else uses the C: default', (t) => {
+    const { tmp, ctx } = live(t);
+
+    assert.equal(ctx.root, join(tmp, 'root'));
+    assert.equal(liveContext({}, tmp).root, 'C:/tmp/slim-claude-p/thermos-evals');
+  });
+
+  it('uses this repository, its cases and the home folder’s Claude Code projects', (t) => {
+    const { tmp, ctx } = live(t);
+    const repoRoot = join(import.meta.dirname, '..', '..');
+
+    assert.equal(ctx.repoRoot, repoRoot);
+    assert.deepEqual(ctx.cases, parseCases(readFileSync(join(import.meta.dirname, 'cases.json'), 'utf8')));
+    assert.equal(ctx.projectsRoot, join(tmp, 'home', '.claude', 'projects'));
+    assert.equal(ctx.resolveRef('HEAD'), git(repoRoot, ['rev-parse', 'HEAD']));
+    assert.equal(ctx.changes, changes);
+    assert.equal(ctx.reset, resetCheckout);
+  });
+
+  it('passes the arguments to run-slim and resolves with its exit code', async (t) => {
+    const { ctx } = live(t);
+
+    assert.equal(await ctx.runSlim(['a', 'b', 'c']), 7);
+  });
+
+  it('stages an arm from this repository', (t) => {
+    const { tmp, ctx } = live(t);
+    const dest = join(tmp, 'arm');
+
+    ctx.stage(ctx.resolveRef('HEAD'), 'plugins/thermos', dest);
+
+    assert.equal(existsSync(join(dest, '.claude-plugin', 'plugin.json')), true);
+  });
+
+  it('prepares a checkout, refusing one at another commit', (t) => {
+    const { tmp, ctx } = live(t);
+    const dest = join(tmp, 'checkout');
+    mkdirSync(dest);
+    git(dest, ['init', '--quiet']);
+    git(dest, ['-c', 'user.email=test@example.com', '-c', 'user.name=test', 'commit', '--quiet', '--allow-empty', '-m', 'x']);
+    const entry = ctx.cases[0];
+    assert.ok(entry);
+
+    assert.throws(() => ctx.prepare(entry, dest), { message: `${dest} is at ${git(dest, ['rev-parse', 'HEAD'])}, not ${entry.head}` });
+  });
+
+  it('logs to the console', (t) => {
+    const { ctx } = live(t);
+    const log = t.mock.method(console, 'log', () => undefined);
+
+    ctx.log('line');
+
+    assert.deepEqual(log.mock.calls.map((call) => call.arguments), [['line']]);
+  });
+});
+
+describe('command line', () => {
+  function runNode(args: readonly string[], root: string) {
+    return spawnSync(process.execPath, args, {
+      cwd: tmpdir(),
+      encoding: 'utf8',
+      env: { ...process.env, THERMOS_EVALS_ROOT: root },
+      windowsHide: true,
+    });
+  }
+
+  it('runs a command and exits with its code', (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'evals-cli-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+
+    const statusRun = runNode([script, 'status', 'low', '--only', '^d1/thermos/'], root);
+    const usage = runNode([script], root);
+
+    assert.deepEqual([statusRun.status, statusRun.stdout], [0, 'pending d1/thermos/opus/run-1\npending d1/thermos/sonnet/run-1\n']);
+    assert.equal(usage.status, 2);
+  });
+
+  it('does nothing when imported, also from code with no script path', (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'evals-cli-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const importer = join(root, 'importer.ts');
+    const code = `await import(${JSON.stringify(pathToFileURL(script).href)});`;
+    writeFileSync(importer, `${code}\n`);
+
+    const fromScript = runNode([importer, 'status', 'low'], root);
+    const fromCode = runNode(['--input-type=module', '-e', code], root);
+
+    assert.deepEqual([fromScript.status, fromScript.stdout, fromCode.status, fromCode.stdout], [0, '', 0, '']);
   });
 });
