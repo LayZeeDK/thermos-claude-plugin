@@ -222,9 +222,9 @@ describe('command line', () => {
     return { root, link, script: join(root, SCRIPT), manifestPath: join(root, MANIFEST_IN_REPO), upstream };
   }
 
-  /** Runs a script with Node.js from the temporary directory, outside any repository. */
-  function runNode(scriptPath: string) {
-    return spawnSync(process.execPath, [scriptPath], { cwd: tmpdir(), encoding: 'utf8' });
+  /** Runs Node.js with these arguments from the temporary directory, outside any repository. */
+  function runNode(...args: string[]) {
+    return spawnSync(process.execPath, args, { cwd: tmpdir(), encoding: 'utf8' });
   }
 
   muirTestFor([
@@ -269,7 +269,7 @@ describe('command line', () => {
   ])('does nothing when $importer imports it', ({ nodeArgs }, t) => {
     const repository = setup(t);
 
-    const result = spawnSync(process.execPath, nodeArgs(repository), { cwd: tmpdir(), encoding: 'utf8' });
+    const result = runNode(...nodeArgs(repository));
 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, '');
