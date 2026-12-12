@@ -442,7 +442,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const repoRoot = join(import.meta.dirname, '..', '..');
   const runSlim = join(homedir(), '.claude', 'references', 'slim-claude-p', 'run-slim.ts');
   const ctx: Context = {
-    root: process.env['THERMOS_EVALS_ROOT'] ?? 'D:/tmp/slim-claude-p/thermos-evals',
+    // On C:, which has room for the cases' dependency installs (the D: Dev Drive had 13 GB free on 2026-12-12).
+    root: process.env['THERMOS_EVALS_ROOT'] ?? 'C:/tmp/slim-claude-p/thermos-evals',
     repoRoot,
     cases: parseCases(readFileSync(join(import.meta.dirname, 'cases.json'), 'utf8')),
     projectsRoot: join(homedir(), '.claude', 'projects'),
