@@ -65,7 +65,7 @@ export interface ReviewerReport {
 /** Each subagent whose type matches `agentType`, in file-name order, with its model and final report. */
 export function reviewerReports(subagentsDir: string, agentType: RegExp): ReviewerReport[] {
   const names = readdirSync(subagentsDir).filter((name) => name.endsWith('.meta.json'));
-  // Stryker disable next-line MethodExpression: on Linux, where CI mutates, libuv's scandir already returns names in strcmp order; on Windows the order test kills it.
+  // Stryker disable next-line MethodExpression,CallExpression: on Linux, where CI mutates, libuv's scandir already returns names in strcmp order; on Windows the order test kills it.
   names.sort();
 
   return names.flatMap((name) => {
