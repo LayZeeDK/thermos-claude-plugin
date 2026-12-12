@@ -43,7 +43,7 @@ const ALLOW = 'Agent Skill';
 const DENY = 'AskUserQuestion Bash(npx stryker:*) Bash(stryker:*) Bash(npm run mutate:*) Bash(pnpm stryker:*) Bash(yarn stryker:*)';
 const PLUGIN_REPO = 'LayZeeDK/thermos-claude-plugin';
 
-export function runDir(ctx: Context, round: Round, run: Run): string {
+export function runDir(ctx: Context, round: Round, run: Pick<Run, 'id'>): string {
   return join(ctx.root, round, ...run.id.split('/'));
 }
 
@@ -312,21 +312,15 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
       rmSync(join(judgeDir, name));
     }
 
-    const mapping: Record<string, string> = {};
-    const byId = new Map(runs.map((run) => [run.id, run]));
+    const labelled = labelRuns(runs.map((run) => run.id));
 
-    for (const [label, id] of labelRuns(runs.map((run) => run.id))) {
-      const run = byId.get(id);
-
-      if (run !== undefined) {
-        const text = readFileSync(join(runDir(ctx, round, run), 'reports.md'), 'utf8');
-        // A change to the Thermos plugins themselves names them in its code, so its reports keep the names.
-        writeFileSync(join(judgeDir, `${label}.md`), entry.repo === PLUGIN_REPO ? text : scrub(text));
-        mapping[label] = id;
-      }
+    for (const [label, id] of labelled) {
+      const text = readFileSync(join(runDir(ctx, round, { id }), 'reports.md'), 'utf8');
+      // A change to the Thermos plugins themselves names them in its code, so its reports keep the names.
+      writeFileSync(join(judgeDir, `${label}.md`), entry.repo === PLUGIN_REPO ? text : scrub(text));
     }
 
-    writeFileSync(join(judgeDir, 'mapping.json'), `${JSON.stringify(mapping, null, 2)}\n`);
+    writeFileSync(join(judgeDir, 'mapping.json'), `${JSON.stringify(Object.fromEntries(labelled), null, 2)}\n`);
     const known = knownVerdicts(knownRoot, entry.key);
     const values: Record<string, string> = {
       INPUT_DIR: judgeDir,
