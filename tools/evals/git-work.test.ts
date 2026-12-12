@@ -87,6 +87,15 @@ describe('stageArm', () => {
     assert.equal(readFileSync(join(root, 'arm', 'big.txt'), 'utf8'), big);
   });
 
+  it('reads the folder from the repository root when given a subfolder of it', (t) => {
+    const { root, repo, base } = setup(t);
+    const sub = join(repo, 'plugins', 'p', 'skills');
+
+    stageArm(sub, base, 'plugins/p', join(root, 'arm'));
+
+    assert.equal(readFileSync(join(root, 'arm', 'plugin.json'), 'utf8'), '{"v":1}\n');
+  });
+
   it('refuses a folder the commit does not have', (t) => {
     const { root, repo, base } = setup(t);
 

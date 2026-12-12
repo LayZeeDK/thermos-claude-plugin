@@ -26,7 +26,7 @@ export function stageArm(repo: string, sha: string, dir: string, dest: string): 
     return;
   }
 
-  const files = git(repo, ['ls-tree', '-r', '--name-only', '-z', sha, '--', dir]).split('\0').filter(Boolean);
+  const files = git(repo, ['ls-tree', '-r', '--full-tree', '--name-only', '-z', sha, '--', dir]).split('\0').filter(Boolean);
 
   if (files.length === 0) {
     throw new Error(`${sha} has no files under ${dir}`);
