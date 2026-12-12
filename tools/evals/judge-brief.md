@@ -30,7 +30,8 @@ Your inputs (the orchestrator fills these in):
 3. Check each issue against the code at the checkout and the diff. Give it exactly one verdict:
    - `CONFIRMED`: the change adds or modifies the code at fault, and you can point to where and how the problem
      shows, in that code or in code it breaks elsewhere (a failing input, a broken caller, a test that fails, a
-     concrete maintainability cost the code shows).
+     concrete maintainability cost the code shows). A new caller the change adds that exposes an older fault counts
+     as code the change adds.
    - `REFUTED`: the claim is factually wrong, the problem exists without the change, or it is not a problem on
      inspection.
    - `UNVERIFIABLE`: settling it needs something you cannot run here. Say what.
