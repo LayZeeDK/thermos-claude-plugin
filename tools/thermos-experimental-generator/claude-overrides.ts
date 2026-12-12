@@ -300,6 +300,20 @@ export const sharedOverrides: readonly Override[] = [
       'max) and tool results the strong one (prompting-opus-5-5.md); global CLAUDE.md "Hand over untrusted text as ' +
       'a URL or path when you can".',
   },
+  // B8: the synthesis checks each finding's evidence and keeps the two reviewers' findings apart.
+  {
+    path: ORCHESTRATOR_PATH,
+    edit: {
+      from: 'resolve disagreements with your own judgment, and keep summaries brief.',
+      to:
+        'resolve disagreements with your own judgment, and keep summaries brief. Before you accept a finding, check ' +
+        'its evidence against the code. Keep the deep-review and code-quality findings in separate sections, so a ' +
+        'clean result from one reviewer does not hide the other\'s findings.',
+    },
+    evidence:
+      'Plan B8 and C1: the Opus 5.5 playbook\'s "check each worker\'s evidence before accepting it" ' +
+      '(subagent-model-choice.md, Fan out); synthesis V15 (the parent merges and says how it decided).',
+  },
 ];
 
 /** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */
