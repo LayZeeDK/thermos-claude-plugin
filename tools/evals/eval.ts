@@ -6,7 +6,9 @@
 // `prepare` fetches each case's checkout and installs its dependencies, so the reviews do not pay for it.
 //
 // A run is done when its result.json exists. `run` skips done runs and starts no new run after a usage-limit stop;
-// `rerun` sets the matching failed runs' files aside and runs them again; a finished run is never paid for twice.
+// `rerun` sets the matching failed runs' files aside and runs them again; a finished run is never paid for twice. To
+// redo a finished run that `reports` flags, move its result.json aside by hand, then `run`. Once a case is judged its
+// runs are fixed: `rerun` refuses them and `blind` keeps the case's labels.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -237,6 +239,12 @@ export function setAside(ctx: Context, round: Round, only: RegExp): string[] {
       return [];
     }
 
+    const verdicts = join(ctx.root, round, 'judge', run.case.key, 'verdicts.json');
+
+    if (existsSync(verdicts)) {
+      throw new Error(`${run.id}: its case is judged, and its verdicts label this run's report: ${verdicts}`);
+    }
+
     const files = readdirSync(dir).filter((name) => !name.startsWith('aside-'));
     const aside = join(dir, `aside-${readdirSync(dir).length - files.length + 1}`);
     mkdirSync(aside);
@@ -288,15 +296,10 @@ function knownVerdicts(knownRoot: string, key: string): string | null {
 
 /**
  * Labels each case's reports for a blind judge and writes the judge's brief and the case's label mapping; returns the
- * briefs written. Refuses a round with a judged case, since new labels would no longer match its verdicts.
+ * briefs written. A judged case keeps its labels, since new ones would no longer match its verdicts.
  */
 export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
   const template = readFileSync(join(import.meta.dirname, 'judge-brief.md'), 'utf8');
-  const judged = ctx.cases.map((entry) => join(ctx.root, round, 'judge', entry.key, 'verdicts.json')).filter((path) => existsSync(path));
-
-  if (judged.length > 0) {
-    throw new Error(`already judged, move these aside to blind again: ${judged.join(', ')}`);
-  }
 
   return ctx.cases.flatMap((entry) => {
     const runs = planRuns([entry], round).filter((run) => existsSync(join(runDir(ctx, round, run), 'reports.md')));
@@ -306,6 +309,11 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
     }
 
     const judgeDir = join(ctx.root, round, 'judge', entry.key);
+
+    if (existsSync(join(judgeDir, 'verdicts.json'))) {
+      return [`kept ${entry.key}: already judged`];
+    }
+
     mkdirSync(judgeDir, { recursive: true });
 
     for (const name of readdirSync(judgeDir).filter((file) => /^R\d+\.md$/.test(file))) {
