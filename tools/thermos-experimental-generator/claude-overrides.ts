@@ -135,8 +135,9 @@ export const FILES: readonly FileSpec[] = [
 
 /**
  * Plan B4: the code-quality rubric's rules 0 to 7, each followed by the review questions, the findings to flag, the
- * remedies, the approval-bar item and the presumptive blocker that upstream lists in separate sections. Every
- * upstream sentence appears once, under the rule it restates; the B3 item stays in rule 0.
+ * remedies, the approval-bar item and the presumptive blocker that upstream lists in separate sections. Each of those
+ * upstream items appears once, under the rule it restates, and the sections' introductions became one legend of the
+ * labels; the B3 item sits in rule 0.
  */
 const QUALITY_RULE_BLOCKS: readonly string[] = `## Non-Negotiable Additional Standards
 
@@ -226,6 +227,9 @@ Apply the baseline prompt above, plus these explicit review rules. Under each ru
 Do not be satisfied with "maybe rename this" feedback when the real issue is structural.
 Do not be satisfied with a merely cleaner version of the same messy idea if there is a plausible path to a much simpler idea.
 `.split('\n');
+
+const B4_EVIDENCE =
+  'Plan B4 and C1: each of the eight rules was restated in Primary Review Questions, What to Flag, Preferred Remedies, Approval Bar and its blockers; repeats were a workaround for older models (synthesis S12: one home per fact, nothing repeated for emphasis). Every upstream rule, question, flag, remedy, approval-bar item and blocker is kept, moved under its rule; the sections\' introductions became one legend of the labels.';
 
 /** Prose changes for every model. Each must help its target model and do no harm on Opus or Sonnet (plan B11). */
 export const sharedOverrides: readonly Override[] = [
@@ -407,8 +411,7 @@ export const sharedOverrides: readonly Override[] = [
         sha256: '22d208ffba3f5d89ccaaa82087453000e2e4c2f954b1fea3b6c013c2b9c5416c',
         to: QUALITY_RULE_BLOCKS,
       },
-      evidence:
-        ' Plan B3, in rule 0: Opus 5.5 "prefers less ambitious hypotheses" (prompting-opus-5-5.md) and Sonnet 5.5 does better with a specific ask than with "be ambitious" (prompting-sonnet-5-5.md); the "say why none exists" escape keeps a model that follows instructions literally from inventing a restructuring (plan C5, B11).',
+      evidence: `${B4_EVIDENCE} Plan B3, in rule 0: Opus 5.5 "prefers less ambitious hypotheses" (prompting-opus-5-5.md) and Sonnet 5.5 does better with a specific ask than with "be ambitious" (prompting-sonnet-5-5.md); the "say why none exists" escape keeps a model that follows instructions literally from inventing a restructuring (plan C5, B11).`,
     },
     {
       edit: {
@@ -424,15 +427,9 @@ export const sharedOverrides: readonly Override[] = [
           '',
         ],
       },
-      evidence: '',
+      evidence: B4_EVIDENCE,
     },
-  ].map(({ edit, evidence }) => ({
-    path: QUALITY_RUBRIC_PATH,
-    edit,
-    evidence:
-      'Plan B4 and C1: each of the eight rules was restated in Primary Review Questions, What to Flag, Preferred Remedies, Approval Bar and its blockers; repeats were a workaround for older models (synthesis S12: one home per fact, nothing repeated for emphasis). Every upstream rule, question, flag, remedy, approval-bar item and blocker is kept, moved under its rule; the sections\' introductions became one legend of the labels.' +
-      evidence,
-  })),
+  ].map(({ edit, evidence }) => ({ path: QUALITY_RUBRIC_PATH, edit, evidence })),
 ];
 
 /** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */
