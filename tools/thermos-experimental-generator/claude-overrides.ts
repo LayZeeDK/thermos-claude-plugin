@@ -314,19 +314,6 @@ export const sharedOverrides: readonly Override[] = [
     evidence:
       'Plan B2: the Opus 5.5 system card\'s top flagged issue is "asserting unverified inferences as established fact"; Sonnet 5.5 at low reports without checking (prompting-sonnet-5-5.md). Synthesis V4 (security-audit b76cf16, 2026-12-09): a finding whose deciding fact cannot be observed is reported with that fact named, not dropped or capped; this replaces the plan\'s "don\'t report it above Low".',
   },
-  // B3: the code-judo mandate becomes an output the review must contain.
-  {
-    path: QUALITY_RUBRIC_PATH,
-    edit: {
-      after: '   - If you see a path to delete complexity rather than rearrange it, push hard for that path.',
-      insert: [
-        '   - For each meaningful change, either name the restructuring that would delete a concept, branch, or ' +
-          'layer, with the files it touches, or say in one line why none exists.',
-      ],
-    },
-    evidence:
-      'Plan B3: Opus 5.5 "prefers less ambitious hypotheses" (prompting-opus-5-5.md) and Sonnet 5.5 does better with a specific ask than with "be ambitious" (prompting-sonnet-5-5.md); the "say why none exists" escape keeps a model that follows instructions literally from inventing a restructuring (plan C5, B11).',
-  },
   // B6: one finding shape across both reviewers, so the synthesis can dedupe and weigh overlaps.
   ...[
     {
@@ -410,12 +397,13 @@ export const sharedOverrides: readonly Override[] = [
     evidence:
       'Plan B9 and C1: a cyber safeguard flag moves Opus 5.5 to Opus 4.8 and Sonnet 5.5 to Sonnet 5 for that run (subagent-model-choice.md, Gotchas); with two broad reviewers it moves the whole deep review.',
   },
-  // B4: the code-quality rubric's per-theme restatements regrouped into one block per numbered rule.
+  // B4: the code-quality rubric's per-theme restatements regrouped into one block per numbered rule; B3's code-judo
+  // line sits in rule 0 of QUALITY_RULE_BLOCKS.
   ...[
     {
       section: '## Non-Negotiable Additional Standards',
       until: '## Review Tone',
-      sha256: 'd7fc2f0480fded03e18a28aee3706bd9f70a180f166f7067a954a2b0b9dcfc1d',
+      sha256: '22d208ffba3f5d89ccaaa82087453000e2e4c2f954b1fea3b6c013c2b9c5416c',
       to: QUALITY_RULE_BLOCKS,
     },
     {
@@ -435,7 +423,7 @@ export const sharedOverrides: readonly Override[] = [
     path: QUALITY_RUBRIC_PATH,
     edit,
     evidence:
-      'Plan B4 and C1: each of the eight rules was restated in Primary Review Questions, What to Flag, Preferred Remedies, Approval Bar and its blockers; repeats were a workaround for older models (synthesis S12: one home per fact, nothing repeated for emphasis). Every upstream sentence is kept, moved under its rule.',
+      'Plan B4 and C1: each of the eight rules was restated in Primary Review Questions, What to Flag, Preferred Remedies, Approval Bar and its blockers; repeats were a workaround for older models (synthesis S12: one home per fact, nothing repeated for emphasis). Every upstream sentence is kept, moved under its rule. Plan B3, in rule 0: Opus 5.5 "prefers less ambitious hypotheses" (prompting-opus-5-5.md) and Sonnet 5.5 does better with a specific ask than with "be ambitious" (prompting-sonnet-5-5.md); the "say why none exists" escape keeps a model that follows instructions literally from inventing a restructuring (plan C5, B11).',
   })),
 ];
 
