@@ -14,6 +14,10 @@ updates:
       # Kept at the oldest Node.js major that package.json engines allows.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # typescript-eslint peers on typescript <6.1.0; TypeScript 7 comes in
+      # beside it as @typescript/native for its tsgo backend instead.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
       # Moved by hand together: @muirjs is 0.x, so a minor breaks, and its
       # stryker-<major> and node-<major> dist-tags pick the release, while
       # Dependabot only follows latest. Drop the minor ignore once @muirjs leaves 0.x.
@@ -23,10 +27,15 @@ updates:
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
     groups:
       # The runner and mutators peer-depend on Stryker core, so they move together.
+      # dev-dependencies excludes the same list.
       stryker:
         patterns: ['@stryker-mutator/*', '@muirjs/*']
+      # Dependabot ranks a group without patterns as "more specific" than a
+      # wildcard pattern, so without the exclusion this group takes the
+      # stryker group's packages.
       dev-dependencies:
         dependency-type: development
+        exclude-patterns: ['@stryker-mutator/*', '@muirjs/*']
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
