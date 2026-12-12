@@ -19,7 +19,7 @@ It installs next to `thermos` and does not need it.
 
 | Entry point | Compared with `/thermos`, it changes |
 |:------------|:-------------------------------------|
-| `/thermos-experimental:thermos-claude` | The reviewers' instructions. The same two reviewers and the same workflow as `/thermos`, with the rubric and agent wording tuned for Claude 5.5 models. |
+| `/thermos-experimental:thermos-claude` | The instructions, tuned for Claude 5.5 models: the rubric and agent wording, and the orchestrator's brief to the reviewers and its synthesis. The same two reviewers and steps as `/thermos`. |
 
 ## `thermos-claude`
 

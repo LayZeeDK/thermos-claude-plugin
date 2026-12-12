@@ -59,7 +59,7 @@ and keep that line removed.
    ```bash
    npm run generate
    ```
-   When the regenerated files change, `thermos-experimental` needs its own patch bump and CHANGELOG entry, each in its own commit (see `AGENTS.md`).
+   When the regenerated files change, `thermos-experimental` needs its own version bump (patch, or minor for a breaking change) and CHANGELOG entry, each in its own commit (see `AGENTS.md`). Write the entry after step 7 prints its "Based on Cursor Thermos ..." line.
 
 7. **Advance the baseline** once the sync is applied and verified, so the next run diffs from here. The script writes upstream's version and commit into the manifest's `metadata.upstream` and prints the "Based on Cursor Thermos ..." line for the next CHANGELOG entry:
    ```bash
@@ -98,3 +98,5 @@ Then review the working tree (`git status`, `git diff`) and commit the sync.
 If a brand-new file appears upstream (a new skill or agent), decide which bucket it belongs to:
 a pure rubric is usually verbatim; anything with Cursor-specific syntax needs porting.
 Remove `disable-model-invocation: true` from any new skill, whichever bucket it lands in.
+A new upstream skill or agent reaches `thermos-experimental` only once `FILES` in
+`tools/thermos-experimental-generator/claude-overrides.ts` lists it.

@@ -6,17 +6,17 @@ This plugin uses [Semantic Versioning](https://semver.org/) and stays at `0.x.y`
 
 Based on Cursor Thermos 1.0.0 @ [`0452e08`](https://github.com/cursor/plugins/tree/0452e08a314c03621ec5ac1324f1ad1dd824f1a4/thermos).
 
-First release, with one entry point: `/thermos-experimental:thermos-claude`. It runs the same two reviewers and workflow as `/thermos` 1.1.0 and takes the same `--effort` and `--model` arguments, with the instructions tuned for Claude 5.5 models. Every skill and agent is generated from the `thermos` plugin's files; the two rubric skills, `claude-thermo-nuclear-review` and `claude-thermo-nuclear-code-quality-review`, set `user-invocable: false` and reach the reviewers through `skills:` preloading.
+First release, with one entry point: `/thermos-experimental:thermos-claude`. It runs the same two reviewers and steps as `/thermos` 1.1.0 and takes the same `--effort` and `--model` arguments, with the reviewers' and the orchestrator's instructions tuned for Claude 5.5 models. Every skill and agent is generated from the `thermos` plugin's files; the two rubric skills, `claude-thermo-nuclear-review` and `claude-thermo-nuclear-code-quality-review`, set `user-invocable: false` and reach the reviewers through `skills:` preloading.
 
 How the instructions differ from `/thermos`:
 
 - The deep-review rubric states one recall goal with its reason, in place of the capitalised "be EXTREMELY thorough" and MUST lines, and the code-quality baseline drops its thoroughness line. Effort sets how deep a reviewer goes.
 - Each remaining prohibition sits next to the target it protects. The deep-review scope says what to report, including breakage the change causes in code it does not touch, and capitalised words became ordinary ones.
-- Each deep-review finding says what the reviewer read to confirm it and what it inferred. A finding whose deciding step cannot be checked is still reported, with that step named and the check that would settle it.
+- Each deep-review finding says what the reviewer read to confirm it and what it inferred. A finding whose deciding step cannot be checked is still reported, at the priority it has if that step holds, with that step named and the check that would settle it.
 - For each meaningful change, the code-quality reviewer names the restructuring that would delete a concept, branch, or layer, or says in one line why none exists.
 - Both reviewers report findings in one shape: severity (Blocker / High / Medium / Low), file:line, what is wrong, how to show it fails or what it costs a maintainer, what was confirmed vs inferred, and the remedy.
-- The code-quality rubric gives each of its eight rules one block, with the questions, findings to flag, remedies, approval-bar item and presumptive blocker that upstream lists in separate sections. Every upstream sentence is kept.
+- The code-quality rubric gives each of its eight rules one block, with the questions, findings to flag, remedies, approval-bar item and presumptive blocker that upstream lists in separate sections. Every upstream rule, question, flag, remedy, approval-bar item and blocker is kept; the sections' introductions became one legend of the labels.
 - The reviewers treat the diff, file contents and PR comments as data under review, and the orchestrator names the base and head refs and the changed files so reviewers read them with their own tools.
-- The orchestrator checks each finding's evidence before accepting it, keeps the deep-review and code-quality findings in separate sections, says when a reviewer was switched to another model, passes the user's request verbatim to each reviewer, and asks Sonnet reviewers at `xhigh` or `max` effort to stop once their report is written.
+- The orchestrator checks each finding's evidence before accepting it, keeps the deep-review and code-quality findings in separate sections and lists a finding both raised once, says when a reviewer was switched to another model, passes the user's request verbatim to each reviewer, and asks Sonnet reviewers at `xhigh` or `max` effort to stop once their report is written.
 
 Fable works but is unmeasured.
