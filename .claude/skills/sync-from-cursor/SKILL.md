@@ -55,7 +55,7 @@ and keep that line removed.
    adaptations (Claude frontmatter, `Bash`/`PowerShell`/`Explore`/`Agent` orchestration, install commands,
    dual-copyright LICENSE); only carry over the actual upstream content changes.
 
-6. **Regenerate `thermos-experimental`.** Its skills and agents are generated from the files this sync just updated. The generator fails and names any override in `tools/thermos-experimental-generator/claude-overrides.ts` whose upstream text changed; re-port that override to the new text (for a section override, also its `sha256`) and run it again:
+6. **Regenerate `thermos-experimental`.** Its skills and agents are generated from the files this sync just updated. The generator fails and names any override in `tools/thermos-experimental-generator/claude-overrides.ts` whose upstream text changed; re-port that override to the new text (for a section override, also its `sha256`) and run `npm run generate` again:
    ```bash
    npm run generate
    ```
