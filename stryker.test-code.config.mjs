@@ -9,4 +9,5 @@ export default {
   ...base,
   mutate: ['.claude/skills/**/*.test.ts', 'tools/**/*.test.ts'],
   incrementalFile: 'reports/stryker-incremental/test-code.json',
+  htmlReporter: { fileName: 'reports/mutation/test-code.html' },
 };
