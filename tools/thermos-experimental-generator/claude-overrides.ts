@@ -430,7 +430,7 @@ export const sharedOverrides: readonly Override[] = [
     path: QUALITY_RUBRIC_PATH,
     edit,
     evidence:
-      'Plan B4 and C1: each of the eight rules was restated in Primary Review Questions, What to Flag, Preferred Remedies, Approval Bar and its blockers; repeats were a workaround for older models (synthesis S12: one home per fact, nothing repeated for emphasis). Every upstream sentence is kept, moved under its rule.' +
+      'Plan B4 and C1: each of the eight rules was restated in Primary Review Questions, What to Flag, Preferred Remedies, Approval Bar and its blockers; repeats were a workaround for older models (synthesis S12: one home per fact, nothing repeated for emphasis). Every upstream rule, question, flag, remedy, approval-bar item and blocker is kept, moved under its rule; the sections\' introductions became one legend of the labels.' +
       evidence,
   })),
 ];
