@@ -1,0 +1,120 @@
+[
+  {
+    "key": "d1",
+    "repo": "LayZeeDK/thermos-claude-plugin",
+    "change": "PR #1",
+    "base": "991823d39f0ff50f1e41c550e8ebed1a06949c63",
+    "head": "070378d4e7a6f96e4b32244781d6a61a3c6a6e91",
+    "commits": 1,
+    "rounds": ["default", "low"]
+  },
+  {
+    "key": "d3",
+    "repo": "LayZeeDK/thermos-claude-plugin",
+    "change": "the commit range 46c753f..d4c3c82",
+    "base": "46c753f916d6e8b83c6e3c8cc767e4685af9b125",
+    "head": "d4c3c821a447d2e1146ed46dafb6d0d86376c599",
+    "commits": 3,
+    "rounds": ["default"]
+  },
+  {
+    "key": "nx35143",
+    "repo": "nrwl/nx",
+    "change": "PR #35143",
+    "base": "2665550d2488d99725d2004d67ad7aeef288cae4",
+    "head": "a80f24aaa0cbee08a5b76c51ab6c76fe8f5c0d41",
+    "commits": 1,
+    "install": "npx -y pnpm@10.28.2 install --frozen-lockfile",
+    "rounds": ["default", "low"]
+  },
+  {
+    "key": "ng67032",
+    "repo": "angular/angular",
+    "change": "PR #67032",
+    "base": "83da928206d0c53b94b32f01ca740077db1a2d85",
+    "head": "0806ee38269b664f535e10d4d501b88370d3b44c",
+    "commits": 1,
+    "install": "npx -y pnpm@10.29.3 install --frozen-lockfile",
+    "rounds": ["default", "low"]
+  },
+  {
+    "key": "cal27912",
+    "repo": "calcom/cal.diy",
+    "change": "PR #27912",
+    "base": "9dfcb0d48248a205c39a8dacfb3c8380001b0c4a",
+    "head": "d3bbed01f64253e24909e30c664a8648860f705a",
+    "commits": 1,
+    "install": "fnm exec --using=22.23.1 corepack.cmd yarn install --immutable --mode=skip-build",
+    "rounds": ["default"]
+  },
+  {
+    "key": "bw17077",
+    "repo": "bitwarden/clients",
+    "change": "PR #17077",
+    "base": "1be55763a3f87de5efdbccd1282ec92ca9da611a",
+    "head": "2a72d2e74d08c4ea05ac22ac5414d9484e5ab0fb",
+    "commits": 1,
+    "install": "fnm exec --using=22.23.1 npm.cmd ci --allow-git=all --ignore-scripts",
+    "rounds": ["default"]
+  },
+  {
+    "key": "twenty22524",
+    "repo": "twentyhq/twenty",
+    "change": "PR #22524",
+    "base": "43730d7748082bbfea31faca05861f3c1d990795",
+    "head": "9496a98aa3fd77f23a742a3a91b0eb6e51d088d6",
+    "commits": 1,
+    "install": "npx -y corepack yarn install --immutable",
+    "rounds": ["default"]
+  },
+  {
+    "key": "immich26310",
+    "repo": "immich-app/immich",
+    "change": "PR #26310",
+    "base": "6deb97d5bcdb662feb72748de6a73e87b0d265ae",
+    "head": "20c639e52a3e9f4cea5fd98918e456c797891903",
+    "commits": 1,
+    "install": "npx -y corepack pnpm install --frozen-lockfile",
+    "rounds": ["default", "low"]
+  },
+  {
+    "key": "nx35367",
+    "repo": "nrwl/nx",
+    "change": "PR #35367",
+    "base": "f48c3737365b9fab24d262547ffeaf557a85e336",
+    "head": "41e2cb150396cc93083abf608fdca4603ad048bd",
+    "commits": 1,
+    "install": "npx -y pnpm@10.28.2 install --frozen-lockfile",
+    "rounds": []
+  },
+  {
+    "key": "cli33499",
+    "repo": "angular/angular-cli",
+    "change": "PR #33499",
+    "base": "6d9b360e5f2b7ab3d4ace4db35f674166630f658",
+    "head": "34d558c3c98e1b59a2c2808fc04bfbb63dfe8acf",
+    "commits": 1,
+    "install": "npx -y pnpm@11.9.0 install --frozen-lockfile",
+    "rounds": []
+  },
+  {
+    "key": "ghost30402",
+    "repo": "TryGhost/Ghost",
+    "change": "PR #30402",
+    "base": "0c5c3980c0a728c6994e59ddac6e599d00775ac8",
+    "head": "4493bcfc6661667426e7ae563abe6a00e560d66c",
+    "commits": 1,
+    "install": "fnm exec --using=22.23.1 corepack.cmd pnpm install --frozen-lockfile --ignore-scripts",
+    "rounds": []
+  },
+  {
+    "key": "outline13270",
+    "repo": "outline/outline",
+    "change": "PR #13270",
+    "base": "000f2f98fb29824bb9e2224b8e1d1f62ed46953c",
+    "head": "b2b41dd3ca6b9b2d0317fee7221aefaa3bedb709",
+    "commits": 1,
+    "install": "fnm exec --using=22.23.1 corepack.cmd yarn install --immutable --mode=skip-build",
+    "rounds": []
+  }
+]
