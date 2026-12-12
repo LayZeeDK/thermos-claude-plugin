@@ -25,8 +25,11 @@ updates:
       # The runner and mutators peer-depend on Stryker core, so they move together.
       stryker:
         patterns: ['@stryker-mutator/*', '@muirjs/*']
+      # Dependabot ranks dependency-type above patterns, so without the
+      # exclusion this group takes the stryker group's packages.
       dev-dependencies:
         dependency-type: development
+        exclude-patterns: ['@stryker-mutator/*', '@muirjs/*']
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
