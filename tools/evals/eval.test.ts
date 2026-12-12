@@ -580,10 +580,13 @@ describe('command line', () => {
     const root = mkdtempSync(join(tmpdir(), 'evals-cli-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
 
-    const statusRun = runNode([script, 'status', 'low', '--only', '^d1/thermos/'], root);
+    const statusRun = runNode([script, 'status', 'low', '--only', '^nx35143/thermos/'], root);
     const usage = runNode([script], root);
 
-    assert.deepEqual([statusRun.status, statusRun.stdout], [0, 'pending d1/thermos/opus/run-1\npending d1/thermos/sonnet/run-1\n']);
+    assert.deepEqual(
+      [statusRun.status, statusRun.stdout],
+      [0, 'pending nx35143/thermos/opus/run-1\npending nx35143/thermos/sonnet/run-1\n'],
+    );
     assert.equal(usage.status, 2);
   });
 

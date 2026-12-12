@@ -41,8 +41,8 @@ describe('parseCases', () => {
   it('reads the committed cases', () => {
     const cases = parseCases(readFileSync(join(import.meta.dirname, 'cases.json'), 'utf8'));
 
-    assert.equal(planRuns(cases, 'default').length, 64);
-    assert.equal(planRuns(cases, 'low').length, 16);
+    assert.equal(planRuns(cases, 'default').length, 56);
+    assert.equal(planRuns(cases, 'low').length, 12);
   });
 
   muirTestEach([

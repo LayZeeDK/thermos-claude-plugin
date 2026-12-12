@@ -6,7 +6,7 @@
     "base": "991823d39f0ff50f1e41c550e8ebed1a06949c63",
     "head": "070378d4e7a6f96e4b32244781d6a61a3c6a6e91",
     "commits": 1,
-    "rounds": ["default", "low"]
+    "rounds": []
   },
   {
     "key": "d3",
