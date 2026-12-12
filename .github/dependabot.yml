@@ -7,9 +7,17 @@ updates:
     commit-message:
       prefix: build
       include: scope
+    ignore:
+      # Kept at the oldest Node.js major that package.json engines allows.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
+      # The runner and mutators peer-depend on Stryker core, so they move together.
+      stryker:
+        patterns: ['@stryker-mutator/*', '@muirjs/*']
       dev-dependencies:
         dependency-type: development
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -19,5 +27,5 @@ updates:
       include: scope
     groups:
       github-actions:
-        patterns:
-          - '*'
+        patterns: ['*']
+        update-types: [minor, patch]
