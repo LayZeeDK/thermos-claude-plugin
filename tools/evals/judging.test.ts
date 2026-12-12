@@ -85,6 +85,7 @@ describe('scoreDiff', () => {
   });
 
   it('refuses mapped labels the verdicts leave out', () => {
+    assert.throws(() => scoreDiff(VERDICTS, { R01: 'a', R02: 'b', R03: 'c' }), { message: 'no verdicts for R03' });
     assert.throws(() => scoreDiff(VERDICTS, { R01: 'a', R02: 'b', R03: 'c', R04: 'd' }), { message: 'no verdicts for R03, R04' });
   });
 

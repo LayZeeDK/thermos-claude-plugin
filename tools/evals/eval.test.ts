@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -291,6 +292,7 @@ describe('setAside', () => {
     assert.deepEqual(setAside(ctx, 'low', /c1\/thermos\/opus/), ['c1/thermos/opus/run-1']);
     await runAll(ctx, 'low', /c1\/thermos\/opus/, 1);
     writeFileSync(join(judgeDir, 'verdicts.json'), '{}');
+    assert.throws(() => setAside(ctx, 'low', /c1\/thermos\/opus/), { message: 'judged, so not set aside: c1/thermos/opus/run-1' });
     assert.throws(() => setAside(ctx, 'low', /./), { message: 'judged, so not set aside: c1/thermos/opus/run-1, c1/thermos-claude/opus/run-1' });
     assert.deepEqual(status(ctx, 'low', /thermos-claude\/sonnet/), ['failed  c1/thermos-claude/sonnet/run-1']);
     assert.deepEqual(setAside(ctx, 'low', /sonnet/), ['c1/thermos/sonnet/run-1', 'c1/thermos-claude/sonnet/run-1']);
@@ -447,10 +449,22 @@ describe('blind and score', { concurrency: true }, () => {
     const missing = join(ctx.root, 'missing');
     blind(ctx, 'default', missing);
     writeFileSync(join(judgeDir, 'R09.md'), 'stale');
-    writeFileSync(join(judgeDir, 'notes.md'), 'kept');
+    for (const name of ['notes.md', 'R09.md.bak', 'xR09.md']) {
+      writeFileSync(join(judgeDir, name), 'kept');
+    }
 
     blind(ctx, 'default', missing);
-    assert.deepEqual(readdirSync(judgeDir).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'brief.md', 'mapping.json', 'notes.md']);
+    assert.deepEqual(readdirSync(judgeDir).sort(), [
+      'R01.md',
+      'R02.md',
+      'R03.md',
+      'R04.md',
+      'R09.md.bak',
+      'brief.md',
+      'mapping.json',
+      'notes.md',
+      'xR09.md',
+    ]);
 
     const mapping = readFileSync(join(judgeDir, 'mapping.json'), 'utf8');
     writeFileSync(join(judgeDir, 'verdicts.json'), '{}');
@@ -497,6 +511,8 @@ describe('blind and score', { concurrency: true }, () => {
     const rewritten = mapping['R02'] ?? '';
     const removed = mapping['R03'] ?? '';
     writeFileSync(join(runDir(ctx, 'default', { id: rewritten }), 'reports.md'), 'a rerun');
+
+    assert.throws(() => score(ctx, 'default'), { message: `${judgeDir}: reports changed after judging: R02 (${rewritten})` });
     rmSync(join(runDir(ctx, 'default', { id: removed }), 'reports.md'));
 
     assert.throws(() => score(ctx, 'default'), {
@@ -542,6 +558,11 @@ describe('main', { concurrency: true }, () => {
 
     assert.equal(await main(['status', 'low', '--only', 'sonnet'], ctx), 0);
     assert.deepEqual(lines, ['pending c1/thermos/sonnet/run-1', 'pending c1/thermos-claude/sonnet/run-1']);
+    lines.length = 0;
+
+    assert.equal(await main(['status', 'low'], ctx), 0);
+    assert.deepEqual(lines, status(ctx, 'low', /./));
+    assert.equal(lines.length, 4);
   });
 
   it('lists every run it sets aside', async (t) => {
@@ -644,6 +665,30 @@ describe('liveContext', () => {
     const { ctx } = live(t);
 
     assert.equal(await ctx.runSlim(['a', 'b', 'c']), 7);
+  });
+
+  it('runs the home folder’s run-slim with the console inherited and no window, and waits for its close', async () => {
+    const home = join(tmpdir(), 'evals-home');
+    const calls: unknown[] = [];
+    const ctx = liveContext({}, home, undefined, (command, args, options) => {
+      calls.push({ command, args, options });
+      const child = new EventEmitter();
+      setImmediate(() => {
+        child.emit('exit', 9);
+        child.emit('close', 4);
+      });
+
+      return child;
+    });
+
+    assert.equal(await ctx.runSlim(['a']), 4);
+    assert.deepEqual(calls, [
+      {
+        command: process.execPath,
+        args: [join(home, '.claude', 'references', 'slim-claude-p', 'run-slim.ts'), 'a'],
+        options: { stdio: 'inherit', windowsHide: true },
+      },
+    ]);
   });
 
   it('stages an arm from this repository', (t) => {

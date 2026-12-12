@@ -80,6 +80,7 @@ describe('reviewerReports', () => {
     write('agent-e', ['not', 'an', 'object']);
     write('agent-f', { agentType: 3 });
     writeFileSync(join(root, 'agent-g.jsonl'), assistant(text('no meta')));
+    writeFileSync(join(root, 'agent-h.json'), JSON.stringify({ agentType: 'thermos:thermo-nuclear-reviewer' }));
 
     assert.deepEqual(reviewerReports(root, /thermo-nuclear/), [
       { agentType: 'thermos:thermo-nuclear-reviewer', model: 'claude-opus-5-5', report: 'bugs' },

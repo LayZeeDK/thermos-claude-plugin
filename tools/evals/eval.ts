@@ -11,7 +11,8 @@
 // the case's verdicts.json aside first, since the new report needs a new judge. Once a case is judged,
 // `rerun` refuses its labelled runs, `blind` keeps its labels and names the runs its judge has not seen or whose reports
 // are gone, and `score` refuses it if a judged report changed. To judge such a case again, move its verdicts.json aside.
-import { spawn } from 'node:child_process';
+import { spawn, type SpawnOptions } from 'node:child_process';
+import type { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -231,11 +232,11 @@ export async function runAll(ctx: Context, round: Round, only: RegExp, concurren
   return outcomes;
 }
 
-/** The run ids a judged case's verdicts label; none while the case is not judged. */
-function judgedIds(ctx: Context, round: Round, entry: Case): string[] {
+/** The run ids a judged case's verdicts label; undefined while the case is not judged. */
+function judgedIds(ctx: Context, round: Round, entry: Case): string[] | undefined {
   const judgeDir = join(ctx.root, round, 'judge', entry.key);
 
-  return existsSync(join(judgeDir, 'verdicts.json')) ? Object.values(readLabels(join(judgeDir, 'mapping.json'))) : [];
+  return existsSync(join(judgeDir, 'verdicts.json')) ? Object.values(readLabels(join(judgeDir, 'mapping.json'))) : undefined;
 }
 
 /**
@@ -248,7 +249,7 @@ export function setAside(ctx: Context, round: Round, only: RegExp): string[] {
 
     return existsSync(resultPath) && isFailed(readJson(resultPath));
   });
-  const judged = failed.filter((run) => judgedIds(ctx, round, run.case).includes(run.id));
+  const judged = failed.filter((run) => judgedIds(ctx, round, run.case)?.includes(run.id));
 
   if (judged.length > 0) {
     throw new Error(`judged, so not set aside: ${judged.map((run) => run.id).join(', ')}`);
@@ -329,7 +330,7 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
     const runs = planRuns([entry], round).filter((run) => hasReports(ctx, round, run.id));
     const labelled = judgedIds(ctx, round, entry);
 
-    if (labelled.length > 0) {
+    if (labelled !== undefined) {
       const unseen = runs.map((run) => run.id).filter((id) => !labelled.includes(id));
       const gone = labelled.filter((id) => !hasReports(ctx, round, id));
 
@@ -509,11 +510,14 @@ export async function main(argv: readonly string[], ctx: Context): Promise<numbe
   }
 }
 
+type SpawnChild = (command: string, args: readonly string[], options: SpawnOptions) => EventEmitter;
+
 /** The context the command line runs with: real git, GitHub checkouts and run-slim sessions. */
 export function liveContext(
   env: Readonly<Record<string, string | undefined>>,
   home: string,
   runSlim = join(home, '.claude', 'references', 'slim-claude-p', 'run-slim.ts'),
+  spawnChild: SpawnChild = spawn,
 ): Context {
   const repoRoot = join(import.meta.dirname, '..', '..');
 
@@ -525,8 +529,7 @@ export function liveContext(
     projectsRoot: join(home, '.claude', 'projects'),
     runSlim: (args) =>
       new Promise((resolve) => {
-        // Stryker disable next-line BooleanLiteral: a child that is not detached shares the parent's console, so there is no window to hide.
-        const child = spawn(process.execPath, [runSlim, ...args], { stdio: 'inherit', windowsHide: true });
+        const child = spawnChild(process.execPath, [runSlim, ...args], { stdio: 'inherit', windowsHide: true });
         child.on('close', resolve);
       }),
     resolveRef: (ref) => git(repoRoot, ['rev-parse', ref]),
