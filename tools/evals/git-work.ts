@@ -77,6 +77,9 @@ export function prepareCheckout(entry: Case, dest: string, remote = `https://git
     if (result.status !== 0) {
       throw new Error(`${entry.key}: "${entry.install}" exited with ${result.status}`);
     }
+
+    // An install can rewrite tracked files (Yarn reformats package.json); the review must see the head as committed.
+    git(partial, ['reset', '--hard', '--quiet', 'HEAD']);
   }
 
   renameSync(partial, dest);

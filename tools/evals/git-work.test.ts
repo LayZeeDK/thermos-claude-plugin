@@ -97,9 +97,11 @@ describe('prepareCheckout', { concurrency: true }, () => {
     const { root, entry, remote } = setup(t);
     const dest = join(root, 'checkout');
 
-    prepareCheckout({ ...entry, install: 'git rev-parse HEAD > installed.txt' }, dest, remote);
+    prepareCheckout({ ...entry, install: 'git rev-parse HEAD > installed.txt && echo changed > other.txt' }, dest, remote);
 
     assert.equal(readFileSync(join(dest, 'installed.txt'), 'utf8').trim(), entry.head);
+    assert.equal(readFileSync(join(dest, 'other.txt'), 'utf8'), 'x\n');
+    assert.equal(changes(dest), '?? installed.txt');
   });
 
   it('fails when the install command fails, leaving no checkout', (t) => {
