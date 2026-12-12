@@ -169,7 +169,9 @@ describe('prepareCheckout', { concurrency: true }, () => {
   it('fails when the fetched history does not reach the base', (t) => {
     const { root, entry, remote } = setup(t);
 
-    assert.throws(() => prepareCheckout({ ...entry, base: entry.head.replace(/^./, (c) => (c === '0' ? '1' : '0')) }, join(root, 'c'), remote));
+    const base = entry.head.replace(/^./, (c) => (c === '0' ? '1' : '0'));
+
+    assert.throws(() => prepareCheckout({ ...entry, base }, join(root, 'c'), remote), { message: new RegExp(`cat-file -e ${base}`) });
   });
 
   it('reuses a checkout at the head and refuses one elsewhere', (t) => {

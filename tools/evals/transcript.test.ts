@@ -88,4 +88,19 @@ describe('reviewerReports', () => {
       { agentType: 'thermos:thermo-nuclear-reviewer', model: null, report: null },
     ]);
   });
+
+  it('orders the subagents by code unit whatever order the folder lists them in', (t) => {
+    const { root } = setup(t);
+    // Eight names, so a file system that lists them unsorted (Linux) almost never lists them in this order by chance.
+    const names = ['agent-z', 'agent-B', 'agent-y', 'agent-A', 'agent-x', 'agent-D', 'agent-w', 'agent-C'];
+
+    for (const name of names) {
+      writeFileSync(join(root, `${name}.meta.json`), JSON.stringify({ agentType: name }));
+    }
+
+    assert.deepEqual(
+      reviewerReports(root, /agent/).map((report) => report.agentType),
+      ['agent-A', 'agent-B', 'agent-C', 'agent-D', 'agent-w', 'agent-x', 'agent-y', 'agent-z'],
+    );
+  });
 });
