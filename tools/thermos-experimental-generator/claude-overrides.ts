@@ -340,8 +340,8 @@ export const sharedOverrides: readonly Override[] = [
           'Report each finding as: severity (Blocker / High / Medium / Low), file:line, what is wrong, what it costs ' +
             'a maintainer, what you confirmed vs inferred, and the remedy. Order findings by severity, then by the ' +
             'priority order below. A presumptive blocker above that the author has not clearly justified is a ' +
-            'Blocker. Put the code-judo lines from rule 0 in a short list after the findings; a line that says no ' +
-            'restructuring exists is not a finding.',
+            'Blocker. A missed code-judo move that costs the code something is a finding. After the findings, list ' +
+            'rule 0\'s one-line results only for the changes that have no such finding.',
         ],
       },
     },
@@ -384,7 +384,8 @@ export const sharedOverrides: readonly Override[] = [
       from: 'resolve disagreements with your own judgment, and keep summaries brief.',
       to:
         'resolve disagreements with your own judgment, and keep summaries brief. Before you accept a finding, check ' +
-        'its evidence against the code. Keep the deep-review and code-quality findings in separate sections, so a ' +
+        'its evidence against the code. Keep a finding you cannot check, marked unconfirmed; list one the code ' +
+        'refutes under a short "Rejected" heading, with one line of reason. Keep the deep-review and code-quality findings in separate sections, so a ' +
         'clean result from one reviewer does not hide the other\'s findings; list a finding both reviewers raised ' +
         'once, in the deep-review section, and note that both raised it.',
     },

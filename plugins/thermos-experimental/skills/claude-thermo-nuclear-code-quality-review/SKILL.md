@@ -129,7 +129,7 @@ Good phrases:
 
 ## Output Expectations
 
-Report each finding as: severity (Blocker / High / Medium / Low), file:line, what is wrong, what it costs a maintainer, what you confirmed vs inferred, and the remedy. Order findings by severity, then by the priority order below. A presumptive blocker above that the author has not clearly justified is a Blocker. Put the code-judo lines from rule 0 in a short list after the findings; a line that says no restructuring exists is not a finding.
+Report each finding as: severity (Blocker / High / Medium / Low), file:line, what is wrong, what it costs a maintainer, what you confirmed vs inferred, and the remedy. Order findings by severity, then by the priority order below. A presumptive blocker above that the author has not clearly justified is a Blocker. A missed code-judo move that costs the code something is a finding. After the findings, list rule 0's one-line results only for the changes that have no such finding.
 
 Prioritize findings in this order:
 
