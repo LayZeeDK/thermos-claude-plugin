@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 import { muirTestEach, muirTestFor } from '@muirjs/madrox-node-test';
 
-import { FILES, OUT_DIRS, type FileSpec, type Override } from './claude-overrides.ts';
+import { FILES, OUT_DIRS, QUALITY_RUBRIC_PATH, type FileSpec, type Override } from './claude-overrides.ts';
 import { OVERRIDES, ROOT, applyEdits, check, generate, parse, renderFrontmatter, sha256, write } from './generate.ts';
 
 describe('parse', () => {
@@ -73,6 +73,38 @@ describe('applyEdits', () => {
   });
 });
 
+describe('the regrouped code-quality rubric (plan B4)', () => {
+  const upstream = readFileSync(join(ROOT, 'plugins/thermos/skills/thermo-nuclear-code-quality-review/SKILL.md'), 'utf8');
+  const generated = readFileSync(join(ROOT, QUALITY_RUBRIC_PATH), 'utf8');
+
+  function between(text: string, start: string, end: string): string[] {
+    const lines = text.replaceAll('\r\n', '\n').split('\n');
+    const from = lines.findIndex((line) => line.startsWith(start));
+    const to = lines.findIndex((line, index) => index > from && line.startsWith(end));
+    assert.ok(from >= 0 && to > from, `${start} to ${end}`);
+
+    return lines.slice(from, to);
+  }
+
+  function normalize(text: string): string {
+    return text.replaceAll('**', '').replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  // Headings and the lines that introduce a list ("For every meaningful change, ask:") became the rule labels.
+  const items = [...between(upstream, '## Non-Negotiable', '## Review Tone'), ...between(upstream, '## Approval Bar', 'If those conditions')]
+    .map((line) => line.trim().replace(/^(?:- |\d+\. )/, ''))
+    .filter((line) => line !== '' && !line.startsWith('#') && !line.endsWith(':'))
+    .map((line) => normalize(line).replace(/[.;]$/, ''));
+
+  it('finds the upstream items', () => {
+    assert.ok(items.length > 80, `${items.length} items`);
+  });
+
+  muirTestEach(items)('keeps %j', (item) => {
+    assert.ok(normalize(generated).includes(item));
+  });
+});
+
 describe('renderFrontmatter', () => {
   it('writes each key in order, strings and booleans as JSON and lists as unquoted items, then a blank line', () => {
     assert.equal(
@@ -83,14 +115,17 @@ describe('renderFrontmatter', () => {
 });
 
 describe('generate', () => {
-  const UPSTREAM = { 'up/a.md': '---\nname: a\n---\n\none\ntwo\n', 'up/b.md': '---\nname: b\n---\n\nthree\n' };
+  const UPSTREAM = new Map([
+    ['up/a.md', '---\nname: a\n---\n\none\ntwo\n'],
+    ['up/b.md', '---\nname: b\n---\n\nthree\n'],
+  ]);
   const FAKE_FILES: readonly FileSpec[] = [
     { path: 'out/a.md', frontmatter: { name: 'x' }, source: 'up/a.md', edits: [{ from: 'one', to: 'ONE' }] },
     { path: 'out/b.md', frontmatter: { name: 'y' }, source: 'up/b.md', edits: [] },
   ];
 
   function read(path: string): string {
-    const text = (UPSTREAM as Record<string, string>)[path];
+    const text = UPSTREAM.get(path);
 
     if (text === undefined) {
       throw new Error(`no ${path}`);
