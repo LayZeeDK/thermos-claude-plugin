@@ -19,3 +19,5 @@ Run the two thermo review passes as async background subagents in parallel, then
 5. After both finish, synthesize the results with findings first, deduplicated across reviewers. Weight overlapping findings more heavily, resolve disagreements with your own judgment, and keep summaries brief. Before you accept a finding, check its evidence against the code. Keep the deep-review and code-quality findings in separate sections, so a clean result from one reviewer does not hide the other's findings.
 
 If individual background summaries are already visible to the user, do not restate them wholesale. Surface the unified verdict, the highest-signal findings, and any remaining uncertainty.
+
+If a reviewer's output carries a notice that it switched to another model, say so in the report.

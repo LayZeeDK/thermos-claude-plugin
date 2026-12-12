@@ -314,6 +314,17 @@ export const sharedOverrides: readonly Override[] = [
       'Plan B8 and C1: the Opus 5.5 playbook\'s "check each worker\'s evidence before accepting it" ' +
       '(subagent-model-choice.md, Fan out); synthesis V15 (the parent merges and says how it decided).',
   },
+  // B9: a safeguard fallback can move a reviewer to an older model without saying so in the findings.
+  {
+    path: ORCHESTRATOR_PATH,
+    edit: {
+      after: 'If individual background summaries are already visible to the user',
+      insert: ['', "If a reviewer's output carries a notice that it switched to another model, say so in the report."],
+    },
+    evidence:
+      'Plan B9 and C1: a cyber safeguard flag moves Opus 5.5 to Opus 4.8 and Sonnet 5.5 to Sonnet 5 for that run ' +
+      '(subagent-model-choice.md, Gotchas); with two broad reviewers it moves the whole deep review.',
+  },
 ];
 
 /** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */
