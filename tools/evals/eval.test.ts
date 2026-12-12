@@ -280,6 +280,20 @@ describe('setAside', () => {
     assert.deepEqual(setAside(ctx, 'low', /./), []);
     assert.deepEqual(status(ctx, 'low', /c1\/thermos\//), ['done    c1/thermos/opus/run-1', 'limit   c1/thermos/sonnet/run-1']);
   });
+
+  it('refuses, before moving any, failed runs a judged case labels, and moves the unlabelled ones', async (t) => {
+    const { ctx } = setup(t, () => ({ status: 1 }));
+    await runAll(ctx, 'low', /^c1\//, 1);
+    const judgeDir = join(ctx.root, 'low', 'judge', 'c1');
+    mkdirSync(judgeDir, { recursive: true });
+    writeFileSync(join(judgeDir, 'mapping.json'), JSON.stringify({ R01: 'c1/thermos/opus/run-1', R02: 'c1/thermos-claude/opus/run-1' }));
+
+    assert.deepEqual(setAside(ctx, 'low', /c1\/thermos\/sonnet/), ['c1/thermos/sonnet/run-1']);
+    writeFileSync(join(judgeDir, 'verdicts.json'), '{}');
+    assert.throws(() => setAside(ctx, 'low', /./), { message: 'judged, so not set aside: c1/thermos/opus/run-1, c1/thermos-claude/opus/run-1' });
+    assert.deepEqual(status(ctx, 'low', /thermos-claude\/sonnet/), ['failed  c1/thermos-claude/sonnet/run-1']);
+    assert.deepEqual(setAside(ctx, 'low', /sonnet/), ['c1/thermos-claude/sonnet/run-1']);
+  });
 });
 
 function writeSubagents(ctx: Context, sessionId: string, reports: readonly string[]): void {
@@ -442,15 +456,33 @@ describe('blind and score', { concurrency: true }, () => {
     rmSync(join(judgeDir, 'R01.md'));
     const c2 = join(ctx.root, 'default', 'judge', 'c2', 'brief.md');
 
-    assert.deepEqual(blind(ctx, 'default', missing), ['kept c1: already judged; not judged: none', c2]);
+    assert.deepEqual(blind(ctx, 'default', missing), ['kept c1: already judged; not judged: none; reports gone: none', c2]);
 
-    const run = join(ctx.root, 'default', 'c1', 'thermos', 'opus', 'run-2');
-    mkdirSync(run, { recursive: true });
-    writeFileSync(join(run, 'reports.md'), 'late');
+    for (const model of ['opus', 'sonnet']) {
+      const late = join(ctx.root, 'default', 'c1', 'thermos', model, 'run-2');
+      mkdirSync(late, { recursive: true });
+      writeFileSync(join(late, 'reports.md'), 'late');
+      rmSync(join(ctx.root, 'default', 'c1', 'thermos', model, 'run-1', 'reports.md'));
+    }
 
-    assert.deepEqual(blind(ctx, 'default', missing), ['kept c1: already judged; not judged: c1/thermos/opus/run-2', c2]);
+    const gone = Object.values<string>(JSON.parse(mapping)).filter((id) => id.startsWith('c1/thermos/'));
+    assert.deepEqual(blind(ctx, 'default', missing), [
+      `kept c1: already judged; not judged: c1/thermos/opus/run-2, c1/thermos/sonnet/run-2; reports gone: ${gone.join(', ')}`,
+      c2,
+    ]);
+    assert.equal(gone.length, 2);
     assert.equal(readFileSync(join(judgeDir, 'mapping.json'), 'utf8'), mapping);
     assert.equal(existsSync(join(judgeDir, 'R01.md')), false);
+  });
+
+  it('reports a judged case whose runs all lost their reports', async (t) => {
+    const { ctx } = await judged(t);
+    const missing = join(ctx.root, 'missing');
+    blind(ctx, 'default', missing);
+    writeFileSync(join(ctx.root, 'default', 'judge', 'c2', 'verdicts.json'), '{}');
+    rmSync(join(ctx.root, 'default', 'c2'), { recursive: true });
+
+    assert.equal(blind(ctx, 'default', missing)[1]?.startsWith('kept c2: already judged; not judged: none; reports gone: c2/'), true);
   });
 
   it('refuses to score a case whose judged reports changed after blinding', async (t) => {
@@ -461,12 +493,14 @@ describe('blind and score', { concurrency: true }, () => {
     const none = { findings: 0, issues: [], claimed: {} };
     writeFileSync(join(judgeDir, 'verdicts.json'), JSON.stringify({ issues: [], runs: Object.fromEntries(Object.keys(mapping).map((label) => [label, none])) }));
     assert.equal(score(ctx, 'default').rows.length, 4);
-    const id = mapping['R02'] ?? '';
-    const run = planRuns(ctx.cases, 'default').find((candidate) => candidate.id === id);
-    assert.ok(run);
-    writeFileSync(join(runDir(ctx, 'default', run), 'reports.md'), 'a rerun');
+    const rewritten = mapping['R02'] ?? '';
+    const removed = mapping['R03'] ?? '';
+    writeFileSync(join(runDir(ctx, 'default', { id: rewritten }), 'reports.md'), 'a rerun');
+    rmSync(join(runDir(ctx, 'default', { id: removed }), 'reports.md'));
 
-    assert.throws(() => score(ctx, 'default'), { message: `${judgeDir}: reports changed after judging: R02 (${id})` });
+    assert.throws(() => score(ctx, 'default'), {
+      message: `${judgeDir}: reports changed after judging: R02 (${rewritten}), R03 (${removed})`,
+    });
   });
 });
 

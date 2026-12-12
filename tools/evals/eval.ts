@@ -8,7 +8,8 @@
 // A run is done when its result.json exists. `run` skips done runs and starts no new run after a usage-limit stop;
 // `rerun` sets the matching failed runs' files aside and runs them again; a finished run is never paid for twice. To
 // redo a finished run that `reports` flags, move its result.json aside by hand, then `run`. Once a case is judged,
-// `blind` keeps its labels and names the runs its judge has not seen, and `score` refuses it if a judged report changed.
+// `rerun` refuses its labelled runs, `blind` keeps its labels and names the runs its judge has not seen or whose reports
+// are gone, and `score` refuses it if a judged report changed. To judge such a case again, move its verdicts.json aside.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -229,16 +230,31 @@ export async function runAll(ctx: Context, round: Round, only: RegExp, concurren
   return outcomes;
 }
 
-/** Moves the files of the matching failed runs into an `aside-<n>` folder, so `run` runs them again. */
+/** The run ids a judged case's verdicts label; none while the case is not judged. */
+function judgedIds(ctx: Context, round: Round, entry: Case): string[] {
+  const judgeDir = join(ctx.root, round, 'judge', entry.key);
+
+  return existsSync(join(judgeDir, 'verdicts.json')) ? Object.values(readLabels(join(judgeDir, 'mapping.json'))) : [];
+}
+
+/**
+ * Moves the files of the matching failed runs into an `aside-<n>` folder, so `run` runs them again. Refuses, before
+ * moving any, when a judged case's verdicts label one of them: its new report would need a new judge.
+ */
 export function setAside(ctx: Context, round: Round, only: RegExp): string[] {
-  return selectRuns(ctx, round, only).flatMap((run) => {
+  const failed = selectRuns(ctx, round, only).filter((run) => {
+    const resultPath = join(runDir(ctx, round, run), 'result.json');
+
+    return existsSync(resultPath) && isFailed(readJson(resultPath));
+  });
+  const judged = failed.filter((run) => judgedIds(ctx, round, run.case).includes(run.id));
+
+  if (judged.length > 0) {
+    throw new Error(`judged, so not set aside: ${judged.map((run) => run.id).join(', ')}`);
+  }
+
+  return failed.map((run) => {
     const dir = runDir(ctx, round, run);
-    const resultPath = join(dir, 'result.json');
-
-    if (!existsSync(resultPath) || !isFailed(readJson(resultPath))) {
-      return [];
-    }
-
     const files = readdirSync(dir).filter((name) => !name.startsWith('aside-'));
     const aside = join(dir, `aside-${readdirSync(dir).length - files.length + 1}`);
     mkdirSync(aside);
@@ -247,7 +263,7 @@ export function setAside(ctx: Context, round: Round, only: RegExp): string[] {
       renameSync(join(dir, name), join(aside, name));
     }
 
-    return [run.id];
+    return run.id;
   });
 }
 
@@ -288,6 +304,10 @@ function knownVerdicts(knownRoot: string, key: string): string | null {
   return found ?? null;
 }
 
+function hasReports(ctx: Context, round: Round, id: string): boolean {
+  return existsSync(join(runDir(ctx, round, { id }), 'reports.md'));
+}
+
 /** A run's reports as its case's judge reads them. */
 function judgedText(ctx: Context, round: Round, entry: Case, id: string): string {
   const text = readFileSync(join(runDir(ctx, round, { id }), 'reports.md'), 'utf8');
@@ -304,34 +324,34 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
   const template = readFileSync(join(import.meta.dirname, 'judge-brief.md'), 'utf8');
 
   return ctx.cases.flatMap((entry) => {
-    const runs = planRuns([entry], round).filter((run) => existsSync(join(runDir(ctx, round, run), 'reports.md')));
+    const runs = planRuns([entry], round).filter((run) => hasReports(ctx, round, run.id));
+    const labelled = judgedIds(ctx, round, entry);
+
+    if (labelled.length > 0) {
+      const unseen = runs.map((run) => run.id).filter((id) => !labelled.includes(id));
+      const gone = labelled.filter((id) => !hasReports(ctx, round, id));
+
+      return [`kept ${entry.key}: already judged; not judged: ${unseen.join(', ') || 'none'}; reports gone: ${gone.join(', ') || 'none'}`];
+    }
 
     if (runs.length === 0) {
       return [];
     }
 
     const judgeDir = join(ctx.root, round, 'judge', entry.key);
-
-    if (existsSync(join(judgeDir, 'verdicts.json'))) {
-      const labelled = Object.values(readLabels(join(judgeDir, 'mapping.json')));
-      const unseen = runs.map((run) => run.id).filter((id) => !labelled.includes(id));
-
-      return [`kept ${entry.key}: already judged; not judged: ${unseen.join(', ') || 'none'}`];
-    }
-
     mkdirSync(judgeDir, { recursive: true });
 
     for (const name of readdirSync(judgeDir).filter((file) => /^R\d+\.md$/.test(file))) {
       rmSync(join(judgeDir, name));
     }
 
-    const labelled = labelRuns(runs.map((run) => run.id));
+    const labels = labelRuns(runs.map((run) => run.id));
 
-    for (const [label, id] of labelled) {
+    for (const [label, id] of labels) {
       writeFileSync(join(judgeDir, `${label}.md`), judgedText(ctx, round, entry, id));
     }
 
-    writeFileSync(join(judgeDir, 'mapping.json'), `${JSON.stringify(Object.fromEntries(labelled), null, 2)}\n`);
+    writeFileSync(join(judgeDir, 'mapping.json'), `${JSON.stringify(Object.fromEntries(labels), null, 2)}\n`);
     const known = knownVerdicts(knownRoot, entry.key);
     const values: Record<string, string> = {
       INPUT_DIR: judgeDir,
@@ -375,7 +395,7 @@ export function score(ctx: Context, round: Round): { rows: Row[]; pooled: Pooled
 
     const labels = readLabels(join(judgeDir, 'mapping.json'));
     const changed = Object.entries(labels).filter(
-      ([label, id]) => readFileSync(join(judgeDir, `${label}.md`), 'utf8') !== judgedText(ctx, round, entry, id),
+      ([label, id]) => !hasReports(ctx, round, id) || readFileSync(join(judgeDir, `${label}.md`), 'utf8') !== judgedText(ctx, round, entry, id),
     );
 
     if (changed.length > 0) {
