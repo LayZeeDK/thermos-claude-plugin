@@ -8,6 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
+    "generate": "node tools/thermos-experimental-generator/generate.ts",
     "test": "node --test \".claude/skills/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "test:linux": "docker run --rm --init -v .:/src:ro node:24-bookworm bash -c \"mkdir /w && tar -C /src --exclude=./node_modules --exclude=./.stryker-tmp --exclude=./.claude/worktrees -cf - . | tar -C /w -xf - && cd /w && npm ci --no-audit --no-fund && npm test\"",
     "mutate": "stryker run && stryker run stryker.test-code.config.mjs",

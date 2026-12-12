@@ -1,0 +1,141 @@
+// What /thermos-experimental:thermos-claude is made of: each generated file names the upstream-identical file in
+// plugins/thermos it comes from and the edits that rename it, and the override arrays hold the prose tuning, each
+// override with the evidence for it. Model tags live here, in the array an override sits in, never in the prose.
+
+/**
+ * Changes an upstream file. `from` replaces its one occurrence with `to`; `line` replaces the one line that starts
+ * with it with the lines in `to`; `after` inserts the lines in `insert` after the one line that starts with it.
+ * `section` replaces the lines from the one line that starts with it up to the next line that starts with `until`,
+ * but only while their text still has the SHA-256 in `sha256`.
+ */
+export type Edit =
+  | { readonly from: string; readonly to: string }
+  | { readonly line: string; readonly to: readonly string[] }
+  | { readonly after: string; readonly insert: readonly string[] }
+  | { readonly section: string; readonly until: string; readonly sha256: string; readonly to: readonly string[] };
+
+export type FrontmatterValue = string | boolean | readonly string[];
+
+/** An upstream file with edits applied. */
+export interface FileSpec {
+  /** Output path, relative to the repository root. */
+  readonly path: string;
+  /** Replaces the upstream file's frontmatter, written in this order. */
+  readonly frontmatter: Readonly<Record<string, FrontmatterValue>>;
+  /** Upstream file, relative to the repository root. */
+  readonly source: string;
+  /** The renames that make the file part of this plugin; the prose tuning is in the override arrays. */
+  readonly edits: readonly Edit[];
+}
+
+/** A prose change to one generated file, with the source that motivates it. */
+export interface Override {
+  /** Output path of the generated file it changes. */
+  readonly path: string;
+  readonly edit: Edit;
+  /** Where the change comes from: a plan item, a reference file, a measurement. */
+  readonly evidence: string;
+}
+
+const PLUGIN = 'thermos-experimental';
+const OUT = `plugins/${PLUGIN}`;
+const UPSTREAM = 'plugins/thermos';
+
+/** The directories the generator owns; every file in them comes from FILES. */
+export const OUT_DIRS: readonly string[] = [`${OUT}/skills`, `${OUT}/agents`];
+
+const DEEP_RUBRIC = 'claude-thermo-nuclear-review';
+const QUALITY_RUBRIC = 'claude-thermo-nuclear-code-quality-review';
+const DEEP_AGENT = 'claude-thermo-nuclear-reviewer';
+const QUALITY_AGENT = 'claude-thermo-nuclear-code-quality-reviewer';
+
+export const ORCHESTRATOR_PATH = `${OUT}/skills/thermos-claude/SKILL.md`;
+export const DEEP_RUBRIC_PATH = `${OUT}/skills/${DEEP_RUBRIC}/SKILL.md`;
+export const QUALITY_RUBRIC_PATH = `${OUT}/skills/${QUALITY_RUBRIC}/SKILL.md`;
+export const DEEP_AGENT_PATH = `${OUT}/agents/${DEEP_AGENT}.md`;
+export const QUALITY_AGENT_PATH = `${OUT}/agents/${QUALITY_AGENT}.md`;
+
+function rubric(path: string, name: string, source: string, agent: string): FileSpec {
+  return {
+    path,
+    frontmatter: {
+      name,
+      description: `Internal rubric for ${PLUGIN}; preloaded by ${agent}.`,
+      'user-invocable': false,
+    },
+    source: `${UPSTREAM}/skills/${source}/SKILL.md`,
+    edits: [],
+  };
+}
+
+function agent(path: string, name: string, focus: string, color: string, skill: string, upstreamSkill: string): FileSpec {
+  return {
+    path,
+    frontmatter: {
+      name,
+      description:
+        `${focus} Invoked via Agent by thermos-claude after it gathers diff and file contents. Loads rubric from the ` +
+        `${skill} skill in the Thermos Experimental plugin.`,
+      color,
+      skills: [`${PLUGIN}:${skill}`],
+    },
+    source: `${UPSTREAM}/agents/${name.replace(/^claude-/, '')}.md`,
+    edits: [
+      {
+        from: `Load the \`${upstreamSkill}\` skill (shipped in the Thermos plugin)`,
+        to: `Load the \`${skill}\` skill (shipped in the Thermos Experimental plugin)`,
+      },
+      { from: `subagent_type: "thermos:${name.replace(/^claude-/, '')}"`, to: `subagent_type: "${PLUGIN}:${name}"` },
+    ],
+  };
+}
+
+export const FILES: readonly FileSpec[] = [
+  {
+    path: ORCHESTRATOR_PATH,
+    frontmatter: {
+      name: 'thermos-claude',
+      description:
+        'Experimental Thermos whose reviewer instructions are tuned for Claude 5.5 models: launch both thermo-nuclear ' +
+        'review subagents in parallel, then synthesize their findings. Use only when asked for thermos-claude by name.',
+      'argument-hint': '[branch, PR, commit or range] [--effort <level>] [--model <model>]',
+    },
+    source: `${UPSTREAM}/skills/thermos/SKILL.md`,
+    edits: [
+      { from: 'subagent_type: "thermos:thermo-nuclear-reviewer"', to: `subagent_type: "${PLUGIN}:${DEEP_AGENT}"` },
+      {
+        from: 'subagent_type: "thermos:thermo-nuclear-code-quality-reviewer"',
+        to: `subagent_type: "${PLUGIN}:${QUALITY_AGENT}"`,
+      },
+    ],
+  },
+  rubric(DEEP_RUBRIC_PATH, DEEP_RUBRIC, 'thermo-nuclear-review', DEEP_AGENT),
+  rubric(QUALITY_RUBRIC_PATH, QUALITY_RUBRIC, 'thermo-nuclear-code-quality-review', QUALITY_AGENT),
+  agent(
+    DEEP_AGENT_PATH,
+    DEEP_AGENT,
+    'Thermo-nuclear branch audit (bugs, breaking changes, security, devex, feature-flag leaks) scoped to the diff, ' +
+      'with instructions tuned for Claude 5.5 models.',
+    'red',
+    DEEP_RUBRIC,
+    'thermo-nuclear-review',
+  ),
+  agent(
+    QUALITY_AGENT_PATH,
+    QUALITY_AGENT,
+    'Thermo-nuclear code quality audit (maintainability, structure, 1k-line rule, spaghetti, code-judo), with ' +
+      'instructions tuned for Claude 5.5 models.',
+    'yellow',
+    QUALITY_RUBRIC,
+    'thermo-nuclear-code-quality-review',
+  ),
+];
+
+/** Prose changes for every model. Each must help its target model and do no harm on Opus or Sonnet (plan B11). */
+export const sharedOverrides: readonly Override[] = [];
+
+/** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */
+export const sonnetOnlyOverrides: readonly Override[] = [];
+
+/** Prose changes that only Fable's behaviour motivates (plan D, [Fable-only]); Fable is "works, unmeasured". */
+export const fableOnlyOverrides: readonly Override[] = [];
