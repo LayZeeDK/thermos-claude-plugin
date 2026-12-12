@@ -206,6 +206,23 @@ export const sharedOverrides: readonly Override[] = [
       'Plan B5. Synthesis S11: a rule is a positive target, and a prohibition stays only as a guardrail paired with ' +
       'it; S2: no capitalised boosters. V1: scope includes breakage the change causes in unchanged files.',
   })),
+  // B2: unfinished research becomes a field each finding fills.
+  {
+    path: DEEP_RUBRIC_PATH,
+    edit: {
+      after: '- Finish the research before you present an issue.',
+      insert: [
+        '- For each finding, say what you read to confirm it and what you inferred. When a step that decides the ' +
+          'finding cannot be checked with the code available here, report it anyway: name that step, mark the ' +
+          'finding unconfirmed, and say what check would settle it.',
+      ],
+    },
+    evidence:
+      'Plan B2: the Opus 5.5 system card\'s top flagged issue is "asserting unverified inferences as established ' +
+      'fact"; Sonnet 5.5 at low reports without checking (prompting-sonnet-5-5.md). Synthesis V4 (security-audit ' +
+      'b76cf16, 2026-12-09): a finding whose deciding fact cannot be observed is reported with that fact named, ' +
+      'not dropped or capped; this replaces the plan\'s "don\'t report it above Low".',
+  },
 ];
 
 /** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */

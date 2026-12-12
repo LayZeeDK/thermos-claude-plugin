@@ -47,4 +47,5 @@ Flag issues found by BugBot or others in the PR/MR discussion that you include i
 
 # Critical Rules
 - Finish the research before you present an issue. E.g. Never say something like, "The client has issue X, but if handled in the backend then this is ok." if you have access to the backend code and can check for yourself.
+- For each finding, say what you read to confirm it and what you inferred. When a step that decides the finding cannot be checked with the code available here, report it anyway: name that step, mark the finding unconfirmed, and say what check would settle it.
 - Check the PR/MR discussion only after you have performed your audit. This way you have fresh eyes while you review.
