@@ -55,7 +55,13 @@ and keep that line removed.
    adaptations (Claude frontmatter, `Bash`/`PowerShell`/`Explore`/`Agent` orchestration, install commands,
    dual-copyright LICENSE); only carry over the actual upstream content changes.
 
-6. **Advance the baseline** once the sync is applied and verified, so the next run diffs from here. The script writes upstream's version and commit into the manifest's `metadata.upstream` and prints the "Based on Cursor Thermos ..." line for the next CHANGELOG entry:
+6. **Regenerate `thermos-experimental`.** Its skills and agents are generated from the files this sync just updated. The generator fails and names any override in `tools/thermos-experimental-generator/claude-overrides.ts` whose upstream text changed; re-port that override to the new text (for a section override, also its `sha256`) and run it again:
+   ```bash
+   npm run generate
+   ```
+   When the regenerated files change, `thermos-experimental` needs its own patch bump and CHANGELOG entry, each in its own commit (see `AGENTS.md`).
+
+7. **Advance the baseline** once the sync is applied and verified, so the next run diffs from here. The script writes upstream's version and commit into the manifest's `metadata.upstream` and prints the "Based on Cursor Thermos ..." line for the next CHANGELOG entry:
    ```bash
    node .claude/skills/sync-from-cursor/advance-baseline.ts
    ```
