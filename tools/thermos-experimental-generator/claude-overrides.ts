@@ -401,29 +401,37 @@ export const sharedOverrides: readonly Override[] = [
   // line sits in rule 0 of QUALITY_RULE_BLOCKS.
   ...[
     {
-      section: '## Non-Negotiable Additional Standards',
-      until: '## Review Tone',
-      sha256: '22d208ffba3f5d89ccaaa82087453000e2e4c2f954b1fea3b6c013c2b9c5416c',
-      to: QUALITY_RULE_BLOCKS,
+      edit: {
+        section: '## Non-Negotiable Additional Standards',
+        until: '## Review Tone',
+        sha256: '22d208ffba3f5d89ccaaa82087453000e2e4c2f954b1fea3b6c013c2b9c5416c',
+        to: QUALITY_RULE_BLOCKS,
+      },
+      evidence:
+        ' Plan B3, in rule 0: Opus 5.5 "prefers less ambitious hypotheses" (prompting-opus-5-5.md) and Sonnet 5.5 does better with a specific ask than with "be ambitious" (prompting-sonnet-5-5.md); the "say why none exists" escape keeps a model that follows instructions literally from inventing a restructuring (plan C5, B11).',
     },
     {
-      section: '## Approval Bar',
-      until: 'If those conditions are not met',
-      sha256: 'abac3adb678a606fdbb7085e40c1dc8f5c3609736cf639c1d40cd2617afa4246',
-      to: [
-        '## Approval Bar',
-        '',
-        'Do not approve merely because behavior seems correct.',
-        'The bar for approval is that no rule above has an open approval-bar item, and that the author has clearly ' +
-          'justified every presumptive blocker above.',
-        '',
-      ],
+      edit: {
+        section: '## Approval Bar',
+        until: 'If those conditions are not met',
+        sha256: 'abac3adb678a606fdbb7085e40c1dc8f5c3609736cf639c1d40cd2617afa4246',
+        to: [
+          '## Approval Bar',
+          '',
+          'Do not approve merely because behavior seems correct.',
+          'The bar for approval is that no rule above has an open approval-bar item, and that the author has clearly ' +
+            'justified every presumptive blocker above.',
+          '',
+        ],
+      },
+      evidence: '',
     },
-  ].map((edit) => ({
+  ].map(({ edit, evidence }) => ({
     path: QUALITY_RUBRIC_PATH,
     edit,
     evidence:
-      'Plan B4 and C1: each of the eight rules was restated in Primary Review Questions, What to Flag, Preferred Remedies, Approval Bar and its blockers; repeats were a workaround for older models (synthesis S12: one home per fact, nothing repeated for emphasis). Every upstream sentence is kept, moved under its rule. Plan B3, in rule 0: Opus 5.5 "prefers less ambitious hypotheses" (prompting-opus-5-5.md) and Sonnet 5.5 does better with a specific ask than with "be ambitious" (prompting-sonnet-5-5.md); the "say why none exists" escape keeps a model that follows instructions literally from inventing a restructuring (plan C5, B11).',
+      'Plan B4 and C1: each of the eight rules was restated in Primary Review Questions, What to Flag, Preferred Remedies, Approval Bar and its blockers; repeats were a workaround for older models (synthesis S12: one home per fact, nothing repeated for emphasis). Every upstream sentence is kept, moved under its rule.' +
+      evidence,
   })),
 ];
 
