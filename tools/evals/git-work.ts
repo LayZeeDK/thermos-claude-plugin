@@ -88,6 +88,12 @@ export function prepareCheckout(entry: Case, dest: string, remote: string): void
 
     // An install can rewrite tracked files (Yarn reformats package.json); the review must see the head as committed.
     git(partial, ['reset', '--hard', '--quiet', 'HEAD']);
+    const left = changes(partial);
+
+    // Every run refuses a checkout with changes, so an install that leaves files git does not ignore fails here, once.
+    if (left !== '') {
+      throw new Error(`${entry.key}: "${entry.install}" left files that git does not ignore:\n${left}`);
+    }
   }
 
   renameSync(partial, dest);

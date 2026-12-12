@@ -128,11 +128,25 @@ describe('prepareCheckout', { concurrency: true }, () => {
     const { root, entry, remote } = setup(t);
     const dest = join(root, 'checkout');
 
-    prepareCheckout({ ...entry, install: 'git rev-parse HEAD > installed.txt && echo changed > other.txt' }, dest, remote);
+    prepareCheckout(
+      { ...entry, install: 'git rev-parse HEAD > installed.txt && echo installed.txt > .git/info/exclude && echo changed > other.txt' },
+      dest,
+      remote,
+    );
 
     assert.equal(readFileSync(join(dest, 'installed.txt'), 'utf8').trim(), entry.head);
     assert.equal(readFileSync(join(dest, 'other.txt'), 'utf8'), 'x\n');
-    assert.equal(changes(dest), '?? installed.txt');
+    assert.equal(changes(dest), '');
+  });
+
+  it('fails when the install leaves files that git does not ignore, leaving no checkout', (t) => {
+    const { root, entry, remote } = setup(t);
+    const dest = join(root, 'checkout');
+
+    assert.throws(() => prepareCheckout({ ...entry, install: 'echo x > stray.txt' }, dest, remote), {
+      message: 'c1: "echo x > stray.txt" left files that git does not ignore:\n?? stray.txt',
+    });
+    assert.equal(existsSync(dest), false);
   });
 
   it('fails when the install command fails, leaving no checkout', (t) => {
