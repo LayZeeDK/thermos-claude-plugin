@@ -5,16 +5,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function contentBlocks(line: string): Record<string, unknown>[] {
-  let entry: unknown;
-
-  // Stryker disable BlockStatement: an empty catch leaves entry undefined, which the next check returns [] for.
+function parseJson(line: string): unknown {
   try {
-    entry = JSON.parse(line);
+    return JSON.parse(line);
   } catch {
-    return [];
+    // An unparsable line is undefined, which is not an assistant entry.
   }
-  // Stryker restore BlockStatement
+
+  return undefined;
+}
+
+function contentBlocks(line: string): Record<string, unknown>[] {
+  const entry = parseJson(line);
 
   if (!isRecord(entry) || entry['type'] !== 'assistant' || !isRecord(entry['message'])) {
     return [];
