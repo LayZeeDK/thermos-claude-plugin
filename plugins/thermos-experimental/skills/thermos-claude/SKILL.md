@@ -16,6 +16,8 @@ Run the two thermo review passes as async background subagents in parallel, then
    - `subagent_type: "thermos-experimental:claude-thermo-nuclear-reviewer"` for bugs, breakages, security, devex regressions, feature-flag leaks, and other branch-audit risks.
    - `subagent_type: "thermos-experimental:claude-thermo-nuclear-code-quality-reviewer"` for maintainability, structure, file-size growth, spaghetti, abstractions, and codebase-health risks.
 4. Pass each subagent the same scoped diff/file context and ask it to return prioritized findings with file references and evidence. In the context, name the base and head refs and the changed files, so each reviewer reads the diff and the files with its own tools rather than only from pasted text.
+   - Pass each reviewer the user's own request verbatim alongside the scope.
+   - When the reviewers run on Sonnet at `xhigh` or `max` effort, add to each brief: "When your audit is done and its report is written, stop and report. Don't start extra rounds of review on your own, and don't launch subagents. If you think a deeper review is worth doing, say so at the end."
 5. After both finish, synthesize the results with findings first, deduplicated across reviewers. Weight overlapping findings more heavily, resolve disagreements with your own judgment, and keep summaries brief. Before you accept a finding, check its evidence against the code. Keep the deep-review and code-quality findings in separate sections, so a clean result from one reviewer does not hide the other's findings.
 
 If individual background summaries are already visible to the user, do not restate them wholesale. Surface the unified verdict, the highest-signal findings, and any remaining uncertainty.

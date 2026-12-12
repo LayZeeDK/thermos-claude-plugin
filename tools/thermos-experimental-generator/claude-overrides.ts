@@ -328,7 +328,34 @@ export const sharedOverrides: readonly Override[] = [
 ];
 
 /** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */
-export const sonnetOnlyOverrides: readonly Override[] = [];
+export const sonnetOnlyOverrides: readonly Override[] = [
+  {
+    path: ORCHESTRATOR_PATH,
+    edit: {
+      after: '4. Pass each subagent the same scoped diff/file context',
+      insert: [
+        '   - When the reviewers run on Sonnet at `xhigh` or `max` effort, add to each brief: "When your audit is ' +
+          "done and its report is written, stop and report. Don't start extra rounds of review on your own, and " +
+          "don't launch subagents. If you think a deeper review is worth doing, say so at the end.\"",
+      ],
+    },
+    evidence:
+      'Plan C3 addendum: Sonnet 5.5 at xhigh/max starts its own review rounds and reviewer subagents; the "keep the ' +
+      'thoroughness on the task" text cut session cost at max with no quality loss (prompting-sonnet-5-5.md, ' +
+      'measured there, not on thermos). Unmeasured on thermos: the evals run at default effort (Lars, 2026-12-12).',
+  },
+];
 
 /** Prose changes that only Fable's behaviour motivates (plan D, [Fable-only]); Fable is "works, unmeasured". */
-export const fableOnlyOverrides: readonly Override[] = [];
+export const fableOnlyOverrides: readonly Override[] = [
+  {
+    path: ORCHESTRATOR_PATH,
+    edit: {
+      after: '4. Pass each subagent the same scoped diff/file context',
+      insert: ["   - Pass each reviewer the user's own request verbatim alongside the scope."],
+    },
+    evidence:
+      'Plan B11 [Fable-only]: a Fable orchestrator "is slightly more prone to distorting user intent in briefs" ' +
+      '(subagent-model-choice.md, Orchestrator honesty). Always on, so the Opus and Sonnet runs test it for harm.',
+  },
+];
