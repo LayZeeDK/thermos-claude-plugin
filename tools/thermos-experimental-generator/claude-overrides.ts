@@ -238,6 +238,37 @@ export const sharedOverrides: readonly Override[] = [
       'with a specific ask than with "be ambitious" (prompting-sonnet-5-5.md); the "say why none exists" escape ' +
       'keeps a model that follows instructions literally from inventing a restructuring (plan C5, B11).',
   },
+  // B6: one finding shape across both reviewers, so the synthesis can dedupe and weigh overlaps.
+  ...[
+    {
+      path: DEEP_RUBRIC_PATH,
+      edit: {
+        after: '# Final Response',
+        insert: [
+          'Report each finding as: severity (Blocker / High / Medium / Low), file:line, what is wrong, how to show ' +
+            'it fails, what you confirmed vs inferred, and the remedy. Order findings by severity.',
+        ],
+      },
+    },
+    {
+      path: QUALITY_RUBRIC_PATH,
+      edit: {
+        after: '## Output Expectations',
+        insert: [
+          '',
+          'Report each finding as: severity (Blocker / High / Medium / Low), file:line, what is wrong, what it costs ' +
+            'a maintainer, what you confirmed vs inferred, and the remedy. Order findings by severity, then by the ' +
+            'priority order below. The presumptive blockers under Approval Bar are Blocker.',
+        ],
+      },
+    },
+  ].map((override) => ({
+    ...override,
+    evidence:
+      'Plan B6: the two rubrics have no shared severity scale, so the synthesis dedupes across two priority ' +
+      'schemes; Fable and Sonnet need the fields spelled out (plan B11). Synthesis V7 and V17: file, line, ' +
+      'consequence and fix in a fixed shape.',
+  })),
 ];
 
 /** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */

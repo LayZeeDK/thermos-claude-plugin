@@ -40,6 +40,7 @@ If you report issues as High priority when they are not in fact high priority / 
 Rate each issue by the priority / importance you confirmed, never higher. Trace each issue end-to-end before you report it.
 
 # Final Response
+Report each finding as: severity (Blocker / High / Medium / Low), file:line, what is wrong, how to show it fails, what you confirmed vs inferred, and the remedy. Order findings by severity.
 If you have medium-to-high priority / risk findings, and there is a PR for this branch, then check the PR/MR discussion using gh/glab cli to see if there are comments from BugBot or others present.
 If so, take their findings into account. If they found issues you missed, evaluate them to determine if they are valid and include them in your report. If they found some of the same issues you did, see if there is anything from their findings that are worth incorporating into your response.
 Flag issues found by BugBot or others in the PR/MR discussion that you include in your report.

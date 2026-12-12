@@ -154,6 +154,8 @@ Good phrases:
 
 ## Output Expectations
 
+Report each finding as: severity (Blocker / High / Medium / Low), file:line, what is wrong, what it costs a maintainer, what you confirmed vs inferred, and the remedy. Order findings by severity, then by the priority order below. The presumptive blockers under Approval Bar are Blocker.
+
 Prioritize findings in this order:
 
 1. Structural code-quality regressions
