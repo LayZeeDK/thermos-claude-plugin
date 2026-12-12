@@ -247,29 +247,32 @@ describe('command line', () => {
     },
   );
 
-  it('does nothing when another script imports it', (t) => {
-    const { root, script, manifestPath } = setup(t);
-    const importer = join(root, 'importer.ts');
-    writeFileSync(importer, `await import(${JSON.stringify(pathToFileURL(script).href)});\n`);
+  /** An ES module statement that imports the script. */
+  function importOf(script: string): string {
+    return `await import(${JSON.stringify(pathToFileURL(script).href)});\n`;
+  }
 
-    const result = runNode(importer);
+  muirTestFor([
+    {
+      importer: 'another script',
+      nodeArgs: ({ root, script }: ReturnType<typeof setup>) => {
+        const importer = join(root, 'importer.ts');
+        writeFileSync(importer, importOf(script));
+
+        return [importer];
+      },
+    },
+    {
+      importer: 'code run by node --eval',
+      nodeArgs: ({ script }: ReturnType<typeof setup>) => ['--input-type=module', '--eval', importOf(script)],
+    },
+  ])('does nothing when $importer imports it', ({ nodeArgs }, t) => {
+    const repository = setup(t);
+
+    const result = spawnSync(process.execPath, nodeArgs(repository), { cwd: tmpdir(), encoding: 'utf8' });
 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, '');
-    assert.equal(readFileSync(manifestPath, 'utf8'), MANIFEST);
-  });
-
-  it('does nothing when code that node --eval runs imports it, with no script path', (t) => {
-    const { script, manifestPath } = setup(t);
-
-    const result = spawnSync(
-      process.execPath,
-      ['--input-type=module', '--eval', `await import(${JSON.stringify(pathToFileURL(script).href)});`],
-      { cwd: tmpdir(), encoding: 'utf8' },
-    );
-
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, '');
-    assert.equal(readFileSync(manifestPath, 'utf8'), MANIFEST);
+    assert.equal(readFileSync(repository.manifestPath, 'utf8'), MANIFEST);
   });
 });
