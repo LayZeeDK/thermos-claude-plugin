@@ -223,6 +223,21 @@ export const sharedOverrides: readonly Override[] = [
       'b76cf16, 2026-12-09): a finding whose deciding fact cannot be observed is reported with that fact named, ' +
       'not dropped or capped; this replaces the plan\'s "don\'t report it above Low".',
   },
+  // B3: the code-judo mandate becomes an output the review must contain.
+  {
+    path: QUALITY_RUBRIC_PATH,
+    edit: {
+      after: '   - If you see a path to delete complexity rather than rearrange it, push hard for that path.',
+      insert: [
+        '   - For each meaningful change, either name the restructuring that would delete a concept, branch, or ' +
+          'layer, with the files it touches, or say in one line why none exists.',
+      ],
+    },
+    evidence:
+      'Plan B3: Opus 5.5 "prefers less ambitious hypotheses" (prompting-opus-5-5.md) and Sonnet 5.5 does better ' +
+      'with a specific ask than with "be ambitious" (prompting-sonnet-5-5.md); the "say why none exists" escape ' +
+      'keeps a model that follows instructions literally from inventing a restructuring (plan C5, B11).',
+  },
 ];
 
 /** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */

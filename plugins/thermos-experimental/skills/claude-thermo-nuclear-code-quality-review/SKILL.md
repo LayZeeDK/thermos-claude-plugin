@@ -30,6 +30,7 @@ Apply the baseline prompt above, plus these explicit review rules:
    - Prefer the solution that makes the code feel inevitable in hindsight.
    - Assume there is often a "code judo" move available: a re-organization that uses the existing architecture more effectively and makes the change dramatically simpler and more elegant.
    - If you see a path to delete complexity rather than rearrange it, push hard for that path.
+   - For each meaningful change, either name the restructuring that would delete a concept, branch, or layer, with the files it touches, or say in one line why none exists.
 
 1. **Do not let a PR push a file from under 1k lines to over 1k lines without a very strong reason.**
    - Treat this as a strong code-quality smell by default.
