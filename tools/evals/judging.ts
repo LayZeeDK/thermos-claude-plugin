@@ -133,6 +133,11 @@ export function scoreDiff(verdicts: Verdicts, labels: Readonly<Record<string, st
   const confirmed = verdicts.issues.filter(isConfirmed);
   const wTotal = confirmed.reduce((sum, issue) => sum + weight(issue), 0);
   const mediumPlusTotal = confirmed.filter(isMediumPlus).length;
+  const unjudged = Object.keys(labels).filter((label) => !(label in verdicts.runs));
+
+  if (unjudged.length > 0) {
+    throw new Error(`no verdicts for ${unjudged.join(', ')}`);
+  }
 
   return Object.entries(verdicts.runs).map(([label, run]) => {
     const id = labels[label];
@@ -152,7 +157,16 @@ export function scoreDiff(verdicts: Verdicts, labels: Readonly<Record<string, st
     });
     const hits = found.filter(isConfirmed);
     const misses = found.filter((issue) => issue.verdict === 'REFUTED');
-    const claimed = (list: readonly Issue[]): number => list.reduce((sum, issue) => sum + WEIGHT[run.claimed[issue.id] ?? 'low'], 0);
+    const claimedWeight = (issue: Issue): number => {
+      const severity = run.claimed[issue.id];
+
+      if (severity === undefined) {
+        throw new Error(`${label} claims no severity for ${issue.id}`);
+      }
+
+      return WEIGHT[severity];
+    };
+    const claimed = (list: readonly Issue[]): number => list.reduce((sum, issue) => sum + claimedWeight(issue), 0);
 
     return {
       id,

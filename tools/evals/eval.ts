@@ -8,14 +8,14 @@
 // A run is done when its result.json exists. `run` skips done runs and starts no new run after a usage-limit stop;
 // `rerun` sets the matching failed runs' files aside and runs them again; a finished run is never paid for twice.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { changes, git, githubRemote, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
-import { labelRuns, parseVerdicts, pool, scoreDiff, scrub, type Row } from './judging.ts';
+import { labelRuns, parseVerdicts, pool, scoreDiff, scrub, type Pooled, type Row } from './judging.ts';
 import { ARMS, ROUND_NAMES, isLimitStop, parseCases, planRuns, prompt, scope, type Arm, type Case, type Round, type Run } from './matrix.ts';
 import { findSubagentsDir, reviewerReports } from './transcript.ts';
 
@@ -286,11 +286,19 @@ function knownVerdicts(knownRoot: string, key: string): string | null {
   return found ?? null;
 }
 
-/** Labels each case's reports for a blind judge and writes the judge's brief; returns the briefs written. */
+/**
+ * Labels each case's reports for a blind judge and writes the judge's brief and the case's label mapping; returns the
+ * briefs written. Refuses a round with a judged case, since new labels would no longer match its verdicts.
+ */
 export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
   const template = readFileSync(join(import.meta.dirname, 'judge-brief.md'), 'utf8');
-  const mapping: Record<string, string> = {};
-  const briefs = ctx.cases.flatMap((entry) => {
+  const judged = ctx.cases.map((entry) => join(ctx.root, round, 'judge', entry.key, 'verdicts.json')).filter((path) => existsSync(path));
+
+  if (judged.length > 0) {
+    throw new Error(`already judged, move these aside to blind again: ${judged.join(', ')}`);
+  }
+
+  return ctx.cases.flatMap((entry) => {
     const runs = planRuns([entry], round).filter((run) => existsSync(join(runDir(ctx, round, run), 'reports.md')));
 
     if (runs.length === 0) {
@@ -299,6 +307,12 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
 
     const judgeDir = join(ctx.root, round, 'judge', entry.key);
     mkdirSync(judgeDir, { recursive: true });
+
+    for (const name of readdirSync(judgeDir).filter((file) => /^R\d+\.md$/.test(file))) {
+      rmSync(join(judgeDir, name));
+    }
+
+    const mapping: Record<string, string> = {};
     const byId = new Map(runs.map((run) => [run.id, run]));
 
     for (const [label, id] of labelRuns(runs.map((run) => run.id))) {
@@ -308,10 +322,11 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
         const text = readFileSync(join(runDir(ctx, round, run), 'reports.md'), 'utf8');
         // A change to the Thermos plugins themselves names them in its code, so its reports keep the names.
         writeFileSync(join(judgeDir, `${label}.md`), entry.repo === PLUGIN_REPO ? text : scrub(text));
-        mapping[`${entry.key}/${label}`] = id;
+        mapping[label] = id;
       }
     }
 
+    writeFileSync(join(judgeDir, 'mapping.json'), `${JSON.stringify(mapping, null, 2)}\n`);
     const known = knownVerdicts(knownRoot, entry.key);
     const values: Record<string, string> = {
       INPUT_DIR: judgeDir,
@@ -326,28 +341,31 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
 
     return [brief];
   });
-  writeFileSync(join(ctx.root, round, 'judge', 'mapping.json'), `${JSON.stringify(mapping, null, 2)}\n`);
+}
 
-  return briefs;
+function readLabels(path: string): Record<string, string> {
+  const mapping = readJson(path);
+  const entries = isRecord(mapping) ? Object.entries(mapping) : [];
+  const labels = entries.flatMap(([label, id]) => (typeof id === 'string' ? [[label, id] as const] : []));
+
+  if (labels.length === 0 || labels.length !== entries.length) {
+    throw new Error(`${path}: expected labels mapped to run ids`);
+  }
+
+  return Object.fromEntries(labels);
 }
 
 /** Scores every judged case of the round and writes scores.json; returns the per-run rows and the pooled cells. */
-export function score(ctx: Context, round: Round): { rows: Row[]; pooled: ReturnType<typeof pool> } {
-  const judge = join(ctx.root, round, 'judge');
-  const mapping = readJson(join(judge, 'mapping.json'));
-  const labels = isRecord(mapping) ? mapping : {};
+export function score(ctx: Context, round: Round): { rows: Row[]; pooled: Pooled[] } {
   const rows = ctx.cases.flatMap((entry) => {
-    const path = join(judge, entry.key, 'verdicts.json');
+    const judgeDir = join(ctx.root, round, 'judge', entry.key);
+    const path = join(judgeDir, 'verdicts.json');
 
     if (!existsSync(path)) {
       return [];
     }
 
-    const caseLabels = Object.fromEntries(
-      Object.entries(labels).flatMap(([key, id]) => (key.startsWith(`${entry.key}/`) && typeof id === 'string' ? [[key.slice(entry.key.length + 1), id]] : [])),
-    );
-
-    return scoreDiff(parseVerdicts(readFileSync(path, 'utf8')), caseLabels);
+    return scoreDiff(parseVerdicts(readFileSync(path, 'utf8')), readLabels(join(judgeDir, 'mapping.json')));
   });
   const pooled = pool(rows);
   writeFileSync(join(ctx.root, round, 'scores.json'), `${JSON.stringify({ rows, pooled }, null, 2)}\n`);

@@ -42,7 +42,7 @@ const VERDICTS: Verdicts = {
     { id: 'I5', verdict: 'UNVERIFIABLE', severity: null },
   ],
   runs: {
-    R01: { findings: 5, issues: ['I1', 'I3', 'I4', 'I5', 'I1'], claimed: { I1: 'medium', I4: 'high' } },
+    R01: { findings: 5, issues: ['I1', 'I3', 'I4', 'I5', 'I1'], claimed: { I1: 'medium', I3: 'low', I4: 'high', I5: 'high' } },
     R02: { findings: 1, issues: ['I2'], claimed: { I2: 'high' } },
   },
 };
@@ -81,6 +81,21 @@ describe('scoreDiff', () => {
     assert.throws(() => scoreDiff(VERDICTS, { R01: 'x/a/m/run-1' }), { message: 'no run for label R02' });
     assert.throws(() => scoreDiff({ issues: [], runs: { R01: { findings: 1, issues: ['I9'], claimed: {} } } }, { R01: 'x' }), {
       message: 'R01 names unknown issue I9',
+    });
+  });
+
+  it('refuses mapped labels the verdicts leave out', () => {
+    assert.throws(() => scoreDiff(VERDICTS, { R01: 'a', R02: 'b', R03: 'c', R04: 'd' }), { message: 'no verdicts for R03, R04' });
+  });
+
+  it('refuses a confirmed or refuted issue with no claimed severity', () => {
+    const issues = VERDICTS.issues;
+
+    assert.throws(() => scoreDiff({ issues, runs: { R01: { findings: 1, issues: ['I2'], claimed: {} } } }, { R01: 'x' }), {
+      message: 'R01 claims no severity for I2',
+    });
+    assert.throws(() => scoreDiff({ issues, runs: { R01: { findings: 1, issues: ['I4'], claimed: {} } } }, { R01: 'x' }), {
+      message: 'R01 claims no severity for I4',
     });
   });
 });

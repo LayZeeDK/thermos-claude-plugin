@@ -349,11 +349,11 @@ describe('blind and score', { concurrency: true }, () => {
 
     const judge = join(ctx.root, 'default', 'judge');
     assert.deepEqual(lines, [join(judge, 'c1', 'brief.md'), join(judge, 'c2', 'brief.md')]);
-    const mapping = JSON.parse(readFileSync(join(judge, 'mapping.json'), 'utf8'));
-    assert.equal(Object.keys(mapping).length, 8);
-    assert.deepEqual(readdirSync(join(judge, 'c1')).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'brief.md']);
-    assert.equal(readFileSync(join(judge, 'c1', 'R01.md'), 'utf8'), `report of ${mapping['c1/R01']} by the review`.replace(/thermos-claude|thermos/g, 'the review'));
-    assert.equal(readFileSync(join(judge, 'c2', 'R01.md'), 'utf8'), `report of ${mapping['c2/R01']} by thermos-claude`);
+    const mapping = (key: string): Record<string, string> => JSON.parse(readFileSync(join(judge, key, 'mapping.json'), 'utf8'));
+    assert.deepEqual(Object.values(mapping('c1')).sort(), planRuns([ctx.cases[0]!], 'default').filter((run) => run.k === 1).map((run) => run.id).sort());
+    assert.deepEqual(readdirSync(join(judge, 'c1')).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'brief.md', 'mapping.json']);
+    assert.equal(readFileSync(join(judge, 'c1', 'R01.md'), 'utf8'), `report of ${mapping('c1')['R01']} by the review`.replace(/thermos-claude|thermos/g, 'the review'));
+    assert.equal(readFileSync(join(judge, 'c2', 'R01.md'), 'utf8'), `report of ${mapping('c2')['R01']} by thermos-claude`);
     const brief = readFileSync(join(judge, 'c1', 'brief.md'), 'utf8');
     assert.equal(brief.includes('{{'), false);
     assert.equal(brief.includes(`Input directory: \`${join(judge, 'c1')}\``), true);
@@ -375,23 +375,26 @@ describe('blind and score', { concurrency: true }, () => {
 
     assert.deepEqual(blind(ctx, 'default', join(ctx.root, 'missing')), [join(ctx.root, 'default', 'judge', 'c1', 'brief.md')]);
 
-    assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge')).sort(), ['c1', 'mapping.json']);
-    assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge', 'c1')).length, 5);
+    assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge')), ['c1']);
+    assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge', 'c1')).length, 6);
     assert.equal(readFileSync(join(ctx.root, 'default', 'judge', 'c1', 'brief.md'), 'utf8').includes('other review runs: none.'), true);
   });
 
   it('scores the judged cases per run and per arm and model', async (t) => {
     const { ctx, lines } = await judged(t);
     blind(ctx, 'default', join(ctx.root, 'missing'));
-    const mapping: Record<string, string> = JSON.parse(readFileSync(join(ctx.root, 'default', 'judge', 'mapping.json'), 'utf8'));
-    const label = (id: string): string => Object.keys(mapping).find((key) => key.startsWith('c1/') && mapping[key] === id)?.slice(3) ?? '';
+    const mapping: Record<string, string> = JSON.parse(readFileSync(join(ctx.root, 'default', 'judge', 'c1', 'mapping.json'), 'utf8'));
+    const label = (id: string): string => Object.keys(mapping).find((key) => mapping[key] === id) ?? '';
+    const none = { findings: 0, issues: [], claimed: {} };
     writeFileSync(
       join(ctx.root, 'default', 'judge', 'c1', 'verdicts.json'),
       JSON.stringify({
-        issues: [{ id: 'I01', verdict: 'CONFIRMED', severity: 'medium' }],
+        issues: [{ id: 'N01', verdict: 'CONFIRMED', severity: 'medium' }],
         runs: {
-          [label('c1/thermos/opus/run-1')]: { findings: 1, issues: ['I01'], claimed: { I01: 'high' } },
-          [label('c1/thermos-claude/opus/run-1')]: { findings: 0, issues: [], claimed: {} },
+          [label('c1/thermos/opus/run-1')]: { findings: 1, issues: ['N01'], claimed: { N01: 'high' } },
+          [label('c1/thermos-claude/opus/run-1')]: none,
+          [label('c1/thermos/sonnet/run-1')]: none,
+          [label('c1/thermos-claude/sonnet/run-1')]: none,
         },
       }),
     );
@@ -399,24 +402,44 @@ describe('blind and score', { concurrency: true }, () => {
 
     assert.equal(await main(['score', 'default'], ctx), 0);
 
-    assert.deepEqual(lines, ['thermos-claude/opus runs=1 medium+=0/1 wRecall=0% wPrecision=-', 'thermos/opus runs=1 medium+=1/1 wRecall=100% wPrecision=100%']);
+    assert.deepEqual(lines, [
+      'thermos-claude/opus runs=1 medium+=0/1 wRecall=0% wPrecision=-',
+      'thermos-claude/sonnet runs=1 medium+=0/1 wRecall=0% wPrecision=-',
+      'thermos/opus runs=1 medium+=1/1 wRecall=100% wPrecision=100%',
+      'thermos/sonnet runs=1 medium+=0/1 wRecall=0% wPrecision=-',
+    ]);
     const { rows } = score(ctx, 'default');
     assert.deepEqual(
       rows.map((row) => row.id),
-      ['c1/thermos/opus/run-1', 'c1/thermos-claude/opus/run-1'],
+      ['c1/thermos/opus/run-1', 'c1/thermos-claude/opus/run-1', 'c1/thermos/sonnet/run-1', 'c1/thermos-claude/sonnet/run-1'],
     );
-    assert.equal(JSON.parse(readFileSync(join(ctx.root, 'default', 'scores.json'), 'utf8')).pooled.length, 2);
+    assert.equal(JSON.parse(readFileSync(join(ctx.root, 'default', 'scores.json'), 'utf8')).pooled.length, 4);
   });
 
-  it('ignores mapping entries of other cases and non-string ids', async (t) => {
+  muirTestFor(['[]', '{}', JSON.stringify({ R01: 'c1/thermos/opus/run-1', R02: 3 })])('refuses the mapping %s', async (mapping, t) => {
     const { ctx } = await judged(t);
-    mkdirSync(join(ctx.root, 'default', 'judge', 'c1'), { recursive: true });
-    writeFileSync(join(ctx.root, 'default', 'judge', 'mapping.json'), JSON.stringify({ 'c1/R01': 'c1/thermos/opus/run-1', 'c1/R02': 3, 'c10/R03': 'x', 'c2/R01': 'y' }));
-    writeFileSync(join(ctx.root, 'default', 'judge', 'c1', 'verdicts.json'), JSON.stringify({ issues: [], runs: { R01: { findings: 0, issues: [], claimed: {} } } }));
+    const judgeDir = join(ctx.root, 'default', 'judge', 'c1');
+    mkdirSync(judgeDir, { recursive: true });
+    writeFileSync(join(judgeDir, 'mapping.json'), mapping);
+    writeFileSync(join(judgeDir, 'verdicts.json'), JSON.stringify({ issues: [], runs: { R01: { findings: 0, issues: [], claimed: {} } } }));
 
-    assert.deepEqual(score(ctx, 'default').rows.map((row) => row.id), ['c1/thermos/opus/run-1']);
-    writeFileSync(join(ctx.root, 'default', 'judge', 'mapping.json'), '[]');
-    assert.throws(() => score(ctx, 'default'), { message: 'no run for label R01' });
+    assert.throws(() => score(ctx, 'default'), { message: `${join(judgeDir, 'mapping.json')}: expected labels mapped to run ids` });
+  });
+
+  it('refuses to blind a round with a judged case, and drops stale reports when blinding again', async (t) => {
+    const { ctx } = await judged(t);
+    const judgeDir = join(ctx.root, 'default', 'judge', 'c1');
+    blind(ctx, 'default', join(ctx.root, 'missing'));
+    writeFileSync(join(judgeDir, 'R09.md'), 'stale');
+    writeFileSync(join(judgeDir, 'notes.md'), 'kept');
+
+    blind(ctx, 'default', join(ctx.root, 'missing'));
+    assert.deepEqual(readdirSync(judgeDir).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'brief.md', 'mapping.json', 'notes.md']);
+
+    writeFileSync(join(judgeDir, 'verdicts.json'), '{}');
+    assert.throws(() => blind(ctx, 'default', join(ctx.root, 'missing')), {
+      message: `already judged, move these aside to blind again: ${join(judgeDir, 'verdicts.json')}`,
+    });
   });
 });
 
