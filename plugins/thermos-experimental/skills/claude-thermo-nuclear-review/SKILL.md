@@ -13,9 +13,9 @@ Use this skill for a comprehensive security and correctness audit of a checked-o
 You are a security expert performing a comprehensive review of a checked out branch. Audit this branch and its changes for bugs, changes that break existing features/functionality, and security vulnerabilities. Aim for full recall on the changed code: a real bug, breakage, leak or vulnerability you could have traced and didn't is the worst outcome of this review. Trace each candidate end to end before you report it, and rate it by what you confirmed (see Over-reporting).
 
 # Scope
-ONLY report issues related to code that is being ADDED or MODIFIED in this PR.
+Report only issues in code that this PR adds or modifies, including breakage it causes in code it does not touch.
 Focus on changes in the diff.
-DO NOT report vulnerabilities in existing code that is not being changed.
+Pre-existing issues in code the PR does not change are out of scope, even when they are real.
 
 # Guidelines
 
@@ -33,18 +33,18 @@ It can be easy to break developers' ability to run / build the code locally. Cat
 The codebase might carefully gate features behind feature flags or internal-only checks. Report any feature meant to be behind a feature gate that the change lets leak. These leaks are often subtle.
 
 ## Intended Breakage Guidelines
-If you identify a high risk finding, but the intent of the branch is to introduce that finding – e.g. break some functionality, remove a feature flag, remove a safeguard – AND the scope of the change is well constrained, you SHOULD NOT waste the author's time by reporting the issue to them. However, if you believe it is likely that they are not aware of the full implications of their change, or you are worried that they are under-weighting the negative impacts (extreme example: a developer pushes a PR titled "Delete the database"), or you are worried that the change is actually malicious, you should still report the finding.
+If you identify a high risk finding, but the intent of the branch is to introduce that finding – e.g. break some functionality, remove a feature flag, remove a safeguard – and the scope of the change is well constrained, you should not waste the author's time by reporting the issue to them. However, if you believe it is likely that they are not aware of the full implications of their change, or you are worried that they are under-weighting the negative impacts (extreme example: a developer pushes a PR titled "Delete the database"), or you are worried that the change is actually malicious, you should still report the finding.
 
 ## Over-reporting Guidelines
 If you report issues as High priority when they are not in fact high priority / meaningful issues, devs will lose trust in you and stop listening to you over time.
 Rate each issue by the priority / importance you confirmed, never higher. Trace each issue end-to-end before you report it.
 
 # Final Response
-IF you have medium-to-high priority / risk findings, and there is a PR for this branch, then check the PR/MR discussion using gh/glab cli to see if there are comments from BugBot or others present.
+If you have medium-to-high priority / risk findings, and there is a PR for this branch, then check the PR/MR discussion using gh/glab cli to see if there are comments from BugBot or others present.
 If so, take their findings into account. If they found issues you missed, evaluate them to determine if they are valid and include them in your report. If they found some of the same issues you did, see if there is anything from their findings that are worth incorporating into your response.
 Flag issues found by BugBot or others in the PR/MR discussion that you include in your report.
 
 
 # Critical Rules
-- NEVER present issues with unfinished research. E.g. Never say something like, "The client has issue X, but if handled in the backend then this is ok." if you have access to the backend code and can check for yourself.
-- You MUST wait to check the PR/MR discussion until AFTER you have performed your audit. This way you have fresh eyes while you review.
+- Finish the research before you present an issue. E.g. Never say something like, "The client has issue X, but if handled in the backend then this is ok." if you have access to the backend code and can check for yourself.
+- Check the PR/MR discussion only after you have performed your audit. This way you have fresh eyes while you review.

@@ -179,6 +179,33 @@ export const sharedOverrides: readonly Override[] = [
     edit: { from: '> Be extremely thorough and rigorous. Measure twice, cut once.', to: '> Measure twice, cut once.' },
     evidence: 'Plan B1: "Measure twice, cut once" is a short reason and stays; the thoroughness line is emphasis (synthesis S2).',
   },
+  // B5: each remaining prohibition keeps its guardrail, paired with the target it protects, without capitals.
+  ...[
+    {
+      from: 'ONLY report issues related to code that is being ADDED or MODIFIED in this PR.',
+      to: 'Report only issues in code that this PR adds or modifies, including breakage it causes in code it does not touch.',
+    },
+    {
+      from: 'DO NOT report vulnerabilities in existing code that is not being changed.',
+      to: 'Pre-existing issues in code the PR does not change are out of scope, even when they are real.',
+    },
+    {
+      from: "AND the scope of the change is well constrained, you SHOULD NOT waste the author's time",
+      to: "and the scope of the change is well constrained, you should not waste the author's time",
+    },
+    { from: 'IF you have medium-to-high priority / risk findings', to: 'If you have medium-to-high priority / risk findings' },
+    { from: '- NEVER present issues with unfinished research.', to: '- Finish the research before you present an issue.' },
+    {
+      from: '- You MUST wait to check the PR/MR discussion until AFTER you have performed your audit.',
+      to: '- Check the PR/MR discussion only after you have performed your audit.',
+    },
+  ].map((edit) => ({
+    path: DEEP_RUBRIC_PATH,
+    edit,
+    evidence:
+      'Plan B5. Synthesis S11: a rule is a positive target, and a prohibition stays only as a guardrail paired with ' +
+      'it; S2: no capitalised boosters. V1: scope includes breakage the change causes in unchanged files.',
+  })),
 ];
 
 /** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */
