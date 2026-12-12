@@ -64,21 +64,22 @@ export interface ReviewerReport {
 
 /** Each subagent whose type matches `agentType`, in file-name order, with its model and final report. */
 export function reviewerReports(subagentsDir: string, agentType: RegExp): ReviewerReport[] {
-  return readdirSync(subagentsDir)
-    .filter((name) => name.endsWith('.meta.json'))
-    .sort()
-    .flatMap((name) => {
-      const meta: unknown = JSON.parse(readFileSync(join(subagentsDir, name), 'utf8'));
-      const type = isRecord(meta) ? meta['agentType'] : undefined;
+  const names = readdirSync(subagentsDir).filter((name) => name.endsWith('.meta.json'));
+  // Stryker disable next-line MethodExpression: on Linux, where CI mutates, libuv's scandir already returns names in strcmp order; on Windows the order test kills it.
+  names.sort();
 
-      if (typeof type !== 'string' || !agentType.test(type)) {
-        return [];
-      }
+  return names.flatMap((name) => {
+    const meta: unknown = JSON.parse(readFileSync(join(subagentsDir, name), 'utf8'));
+    const type = isRecord(meta) ? meta['agentType'] : undefined;
 
-      const model = isRecord(meta) && typeof meta['model'] === 'string' ? meta['model'] : null;
-      const transcript = join(subagentsDir, `${name.slice(0, -'.meta.json'.length)}.jsonl`);
-      const report = existsSync(transcript) ? finalReport(readFileSync(transcript, 'utf8')) : null;
+    if (typeof type !== 'string' || !agentType.test(type)) {
+      return [];
+    }
 
-      return [{ agentType: type, model, report }];
-    });
+    const model = isRecord(meta) && typeof meta['model'] === 'string' ? meta['model'] : null;
+    const transcript = join(subagentsDir, `${name.slice(0, -'.meta.json'.length)}.jsonl`);
+    const report = existsSync(transcript) ? finalReport(readFileSync(transcript, 'utf8')) : null;
+
+    return [{ agentType: type, model, report }];
+  });
 }
