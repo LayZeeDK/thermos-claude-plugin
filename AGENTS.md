@@ -27,7 +27,7 @@ Write maintainer scripts under `.claude/skills/` and `tools/` as TypeScript that
 
 ## Dependency overrides
 
-`package.json` `overrides` lift two versions that `@stryker-mutator/core` 10.1.1 pins below a security fix. Check both whenever `@stryker-mutator/core` changes version, Dependabot's weekly `stryker` group pull request included, update the version named here, and remove each once Stryker's own ranges reach the fix:
+`package.json` `overrides` lift two versions that `@stryker-mutator/core` 10.1.1 pins below a security fix. Dependabot's weekly `stryker` group brings Stryker minor and patch releases and `@muirjs` patches. Move a Stryker major and the `@muirjs` packages by hand, together, to the `@muirjs` versions under the `stryker-<major>` dist-tag whose `node-<major>` tags still cover the oldest Node.js that `engines` allows; `@muirjs` is 0.x, so its minor releases break. Check both overrides whenever `@stryker-mutator/core` changes version, update the version named here, and remove each once Stryker's own ranges reach the fix:
 
 - `minimatch` `^11.0.8` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4): Stryker declares `~10.2.4`, and 10.x has no fix. Remove it when Stryker's `minimatch` range has a floor of 11.0.8 or later.
 - `qs` `^6.16.1` under `typed-rest-client` (GHSA-6pq8-jhm2-2vcw, GHSA-q8mj-m7cp-5q26): `typed-rest-client` 2.3.1 pins `qs` 6.15.1. Remove it when Stryker's `typed-rest-client` range resolves to one whose `qs` floor is 6.16.1 or later (3.1.3 and later declare `^6.16.1`; 3.0.x and 3.1.0 pin a vulnerable `qs`, and 3.1.1 and 3.1.2 accept 6.16.0).

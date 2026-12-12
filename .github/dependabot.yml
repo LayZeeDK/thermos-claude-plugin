@@ -14,6 +14,13 @@ updates:
       # Kept at the oldest Node.js major that package.json engines allows.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # Moved by hand together: @muirjs is 0.x, so a minor breaks, and its
+      # stryker-<major> and node-<major> dist-tags pick the release, while
+      # Dependabot only follows latest.
+      - dependency-name: '@stryker-mutator/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@muirjs/*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
     groups:
       # The runner and mutators peer-depend on Stryker core, so they move together.
       stryker:
