@@ -7,7 +7,8 @@
 //
 // A run is done when its result.json exists. `run` skips done runs and starts no new run after a usage-limit stop;
 // `rerun` sets the matching failed runs' files aside and runs them again; a finished run is never paid for twice. To
-// redo a finished run that `reports` flags, move its result.json aside by hand, then `run`. Once a case is judged,
+// redo a finished run that `reports` flags, move its result.json aside by hand, then `run`; if its case is judged, move
+// the case's verdicts.json aside first, since the new report needs a new judge. Once a case is judged,
 // `rerun` refuses its labelled runs, `blind` keeps its labels and names the runs its judge has not seen or whose reports
 // are gone, and `score` refuses it if a judged report changed. To judge such a case again, move its verdicts.json aside.
 import { spawn } from 'node:child_process';
@@ -318,7 +319,8 @@ function judgedText(ctx: Context, round: Round, entry: Case, id: string): string
 
 /**
  * Labels each case's reports for a blind judge and writes the judge's brief and the case's label mapping; returns the
- * briefs written, and for a judged case, whose labels it keeps, a line naming the runs its judge has not seen.
+ * briefs written, and for a judged case, whose labels it keeps, a line naming the runs its judge has not seen and the
+ * labelled runs whose reports are gone.
  */
 export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
   const template = readFileSync(join(import.meta.dirname, 'judge-brief.md'), 'utf8');

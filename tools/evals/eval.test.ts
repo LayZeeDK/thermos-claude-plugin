@@ -288,11 +288,12 @@ describe('setAside', () => {
     mkdirSync(judgeDir, { recursive: true });
     writeFileSync(join(judgeDir, 'mapping.json'), JSON.stringify({ R01: 'c1/thermos/opus/run-1', R02: 'c1/thermos-claude/opus/run-1' }));
 
-    assert.deepEqual(setAside(ctx, 'low', /c1\/thermos\/sonnet/), ['c1/thermos/sonnet/run-1']);
+    assert.deepEqual(setAside(ctx, 'low', /c1\/thermos\/opus/), ['c1/thermos/opus/run-1']);
+    await runAll(ctx, 'low', /c1\/thermos\/opus/, 1);
     writeFileSync(join(judgeDir, 'verdicts.json'), '{}');
     assert.throws(() => setAside(ctx, 'low', /./), { message: 'judged, so not set aside: c1/thermos/opus/run-1, c1/thermos-claude/opus/run-1' });
     assert.deepEqual(status(ctx, 'low', /thermos-claude\/sonnet/), ['failed  c1/thermos-claude/sonnet/run-1']);
-    assert.deepEqual(setAside(ctx, 'low', /sonnet/), ['c1/thermos-claude/sonnet/run-1']);
+    assert.deepEqual(setAside(ctx, 'low', /sonnet/), ['c1/thermos/sonnet/run-1', 'c1/thermos-claude/sonnet/run-1']);
   });
 });
 
