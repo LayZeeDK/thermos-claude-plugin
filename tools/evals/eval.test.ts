@@ -379,7 +379,7 @@ describe('main', { concurrency: true }, () => {
     const { ctx, lines } = setup(t);
 
     assert.equal(await main(argv, ctx), 2);
-    assert.deepEqual(lines, ['usage: eval.ts <status|run|rerun|reports|blind|score> <default|low> [--only <regex>] [--concurrency <n>] [--known <dir>]']);
+    assert.deepEqual(lines, ['usage: eval.ts <prepare|status|run|rerun|reports|blind|score> <default|low> [--only <regex>] [--concurrency <n>] [--known <dir>]']);
     },
   );
 
@@ -388,6 +388,16 @@ describe('main', { concurrency: true }, () => {
 
     assert.equal(await main(['go', 'low'], ctx), 2);
     assert.deepEqual(lines, ['unknown command go']);
+  });
+
+  it('prepares the checkouts of the round’s cases that match --only', async (t) => {
+    const { ctx, lines } = setup(t);
+
+    assert.equal(await main(['prepare', 'default', '--only', '^c'], ctx), 0);
+    assert.equal(await main(['prepare', 'low', '--only', 'x'], ctx), 0);
+
+    assert.deepEqual(lines, ['prepared c1', 'prepared c2']);
+    assert.deepEqual(readdirSync(join(ctx.root, 'repos')), ['c1', 'c2']);
   });
 
   it('prints the status of the selected runs', async (t) => {

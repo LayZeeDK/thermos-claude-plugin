@@ -1,7 +1,9 @@
 // Runs /thermos and /thermos-experimental:thermos-claude over the judged diffs in slim `claude -p` sessions, then
 // blinds the reviewer reports for a judge and scores the verdicts. Design: plans/thermos-experimental-claude-eval.plan.md.
 //
-//   node tools/evals/eval.ts <status|run|rerun|reports|blind|score> <default|low> [--only <regex>] [--concurrency <n>]
+//   node tools/evals/eval.ts <prepare|status|run|rerun|reports|blind|score> <default|low> [--only <regex>] [--concurrency <n>]
+//
+// `prepare` fetches each case's checkout and installs its dependencies, so the reviews do not pay for it.
 //
 // A run is done when its result.json exists. `run` skips done runs and starts no new run after a usage-limit stop;
 // `rerun` sets the matching runs' files aside and runs them again.
@@ -370,12 +372,21 @@ export async function main(argv: readonly string[], ctx: Context): Promise<numbe
   const concurrency = Number(values.concurrency);
 
   if (!isRoundName(round) || !Number.isInteger(concurrency) || concurrency < 1) {
-    ctx.log('usage: eval.ts <status|run|rerun|reports|blind|score> <default|low> [--only <regex>] [--concurrency <n>] [--known <dir>]');
+    ctx.log('usage: eval.ts <prepare|status|run|rerun|reports|blind|score> <default|low> [--only <regex>] [--concurrency <n>] [--known <dir>]');
 
     return 2;
   }
 
   switch (command) {
+    case 'prepare': {
+      for (const entry of ctx.cases.filter((candidate) => candidate.rounds.includes(round) && only.test(candidate.key))) {
+        ctx.prepare(entry, checkoutDir(ctx, entry));
+        ctx.log(`prepared ${entry.key}`);
+      }
+
+      return 0;
+    }
+
     case 'status': {
       status(ctx, round, only).forEach((line) => ctx.log(line));
 
