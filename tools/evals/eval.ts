@@ -7,8 +7,8 @@
 //
 // A run is done when its result.json exists. `run` skips done runs and starts no new run after a usage-limit stop;
 // `rerun` sets the matching failed runs' files aside and runs them again; a finished run is never paid for twice. To
-// redo a finished run that `reports` flags, move its result.json aside by hand, then `run`. Once a case is judged its
-// runs are fixed: `rerun` refuses them and `blind` keeps the case's labels.
+// redo a finished run that `reports` flags, move its result.json aside by hand, then `run`. Once a case is judged,
+// `blind` keeps its labels and names the runs its judge has not seen, and `score` refuses it if a judged report changed.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -239,12 +239,6 @@ export function setAside(ctx: Context, round: Round, only: RegExp): string[] {
       return [];
     }
 
-    const verdicts = join(ctx.root, round, 'judge', run.case.key, 'verdicts.json');
-
-    if (existsSync(verdicts)) {
-      throw new Error(`${run.id}: its case is judged, and its verdicts label this run's report: ${verdicts}`);
-    }
-
     const files = readdirSync(dir).filter((name) => !name.startsWith('aside-'));
     const aside = join(dir, `aside-${readdirSync(dir).length - files.length + 1}`);
     mkdirSync(aside);
@@ -294,9 +288,17 @@ function knownVerdicts(knownRoot: string, key: string): string | null {
   return found ?? null;
 }
 
+/** A run's reports as its case's judge reads them. */
+function judgedText(ctx: Context, round: Round, entry: Case, id: string): string {
+  const text = readFileSync(join(runDir(ctx, round, { id }), 'reports.md'), 'utf8');
+
+  // A change to the Thermos plugins themselves names them in its code, so its reports keep the names.
+  return entry.repo === PLUGIN_REPO ? text : scrub(text);
+}
+
 /**
  * Labels each case's reports for a blind judge and writes the judge's brief and the case's label mapping; returns the
- * briefs written. A judged case keeps its labels, since new ones would no longer match its verdicts.
+ * briefs written, and for a judged case, whose labels it keeps, a line naming the runs its judge has not seen.
  */
 export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
   const template = readFileSync(join(import.meta.dirname, 'judge-brief.md'), 'utf8');
@@ -311,7 +313,10 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
     const judgeDir = join(ctx.root, round, 'judge', entry.key);
 
     if (existsSync(join(judgeDir, 'verdicts.json'))) {
-      return [`kept ${entry.key}: already judged`];
+      const labelled = Object.values(readLabels(join(judgeDir, 'mapping.json')));
+      const unseen = runs.map((run) => run.id).filter((id) => !labelled.includes(id));
+
+      return [`kept ${entry.key}: already judged; not judged: ${unseen.join(', ') || 'none'}`];
     }
 
     mkdirSync(judgeDir, { recursive: true });
@@ -323,9 +328,7 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
     const labelled = labelRuns(runs.map((run) => run.id));
 
     for (const [label, id] of labelled) {
-      const text = readFileSync(join(runDir(ctx, round, { id }), 'reports.md'), 'utf8');
-      // A change to the Thermos plugins themselves names them in its code, so its reports keep the names.
-      writeFileSync(join(judgeDir, `${label}.md`), entry.repo === PLUGIN_REPO ? text : scrub(text));
+      writeFileSync(join(judgeDir, `${label}.md`), judgedText(ctx, round, entry, id));
     }
 
     writeFileSync(join(judgeDir, 'mapping.json'), `${JSON.stringify(Object.fromEntries(labelled), null, 2)}\n`);
@@ -357,7 +360,10 @@ function readLabels(path: string): Record<string, string> {
   return Object.fromEntries(labels);
 }
 
-/** Scores every judged case of the round and writes scores.json; returns the per-run rows and the pooled cells. */
+/**
+ * Scores every judged case of the round and writes scores.json; returns the per-run rows and the pooled cells. Refuses
+ * a label whose run's reports changed after blinding, since its verdicts judged the earlier text.
+ */
 export function score(ctx: Context, round: Round): { rows: Row[]; pooled: Pooled[] } {
   const rows = ctx.cases.flatMap((entry) => {
     const judgeDir = join(ctx.root, round, 'judge', entry.key);
@@ -367,7 +373,16 @@ export function score(ctx: Context, round: Round): { rows: Row[]; pooled: Pooled
       return [];
     }
 
-    return scoreDiff(parseVerdicts(readFileSync(path, 'utf8')), readLabels(join(judgeDir, 'mapping.json')));
+    const labels = readLabels(join(judgeDir, 'mapping.json'));
+    const changed = Object.entries(labels).filter(
+      ([label, id]) => readFileSync(join(judgeDir, `${label}.md`), 'utf8') !== judgedText(ctx, round, entry, id),
+    );
+
+    if (changed.length > 0) {
+      throw new Error(`${judgeDir}: reports changed after judging: ${changed.map(([label, id]) => `${label} (${id})`).join(', ')}`);
+    }
+
+    return scoreDiff(parseVerdicts(readFileSync(path, 'utf8')), labels);
   });
   const pooled = pool(rows);
   writeFileSync(join(ctx.root, round, 'scores.json'), `${JSON.stringify({ rows, pooled }, null, 2)}\n`);
