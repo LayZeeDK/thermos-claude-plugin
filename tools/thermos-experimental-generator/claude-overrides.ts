@@ -132,7 +132,54 @@ export const FILES: readonly FileSpec[] = [
 ];
 
 /** Prose changes for every model. Each must help its target model and do no harm on Opus or Sonnet (plan B11). */
-export const sharedOverrides: readonly Override[] = [];
+export const sharedOverrides: readonly Override[] = [
+  // B1: emphasis and "be thorough" lines become one recall goal, stated once with its reason.
+  ...[
+    {
+      from:
+        'Audit this branch and its changes extremely thoroughly for bugs, changes that break existing ' +
+        'features/functionality, and security vulnerabilities. Be EXTREMELY thorough, rigorous, careful, ambitious, ' +
+        'and attentive. NOTHING can slip through.',
+      to:
+        'Audit this branch and its changes for bugs, changes that break existing features/functionality, and ' +
+        "security vulnerabilities. Aim for full recall on the changed code: a real bug, breakage, leak or " +
+        "vulnerability you could have traced and didn't is the worst outcome of this review. Trace each candidate " +
+        'end to end before you report it, and rate it by what you confirmed (see Over-reporting).',
+    },
+    {
+      from: 'You MUST be extremely thorough in tracing through possible side effects of the changes.',
+      to: 'Trace the possible side effects of the changes through those dependencies.',
+    },
+    {
+      from: "You MUST catch changes that will impact users' developer experience.",
+      to: "Catch changes that will impact users' developer experience.",
+    },
+    {
+      from:
+        'You MUST NOT allow any features that are meant to be behind a feature gate leak. These leaks are often ' +
+        'subtle. Be VERY careful and thorough.',
+      to: 'Report any feature meant to be behind a feature gate that the change lets leak. These leaks are often subtle.',
+    },
+    {
+      from:
+        'NEVER misreport the priority / importance of issues. Be extremely thorough in tracing issues end-to-end to ' +
+        'gain complete, and total confidence before reporting.',
+      to: 'Rate each issue by the priority / importance you confirmed, never higher. Trace each issue end-to-end before you report it.',
+    },
+    { line: '- Be EXTREMELY thorough, rigorous, careful, ambitious, and attentive. NOTHING can slip through.', to: [] },
+  ].map((edit) => ({
+    path: DEEP_RUBRIC_PATH,
+    edit,
+    evidence:
+      'Plan B1. Synthesis S2: boosters are "a secondary, uncalibrated effort signal" (unhobbling 2026-12-08, +11% ' +
+      'cost per ticket, no accuracy gain); effort sets depth on 5.5 models (prompting-opus-5-5.md, prompting-sonnet-5-5.md).',
+  })),
+  {
+    path: QUALITY_RUBRIC_PATH,
+    edit: { from: '> Be extremely thorough and rigorous. Measure twice, cut once.', to: '> Measure twice, cut once.' },
+    evidence: 'Plan B1: "Measure twice, cut once" is a short reason and stays; the thoroughness line is emphasis (synthesis S2).',
+  },
+];
 
 /** Prose changes that only Sonnet's behaviour motivates (plan D, [Sonnet-only]). */
 export const sonnetOnlyOverrides: readonly Override[] = [];
