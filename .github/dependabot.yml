@@ -16,7 +16,7 @@ updates:
         update-types: ['version-update:semver-major']
       # Moved by hand together: @muirjs is 0.x, so a minor breaks, and its
       # stryker-<major> and node-<major> dist-tags pick the release, while
-      # Dependabot only follows latest.
+      # Dependabot only follows latest. Drop the minor ignore once @muirjs leaves 0.x.
       - dependency-name: '@stryker-mutator/*'
         update-types: ['version-update:semver-major']
       - dependency-name: '@muirjs/*'
