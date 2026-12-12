@@ -8,10 +8,23 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test \".claude/skills/**/*.test.ts\" \"tools/**/*.test.ts\""
+    "test": "node --test \".claude/skills/**/*.test.ts\" \"tools/**/*.test.ts\"",
+    "test:linux": "docker run --rm --init -v .:/src:ro node:24-bookworm bash -c \"mkdir /w && tar -C /src --exclude=./node_modules --exclude=./.stryker-tmp --exclude=./.claude/worktrees -cf - . | tar -C /w -xf - && cd /w && npm ci --no-audit --no-fund && npm test\"",
+    "mutate": "stryker run && stryker run stryker.test-code.config.mjs",
+    "lint": "eslint ."
   },
   "devDependencies": {
+    "@muirjs/madrox-node-test": "~0.0.2",
+    "@muirjs/proteus-js": "~0.0.2",
+    "@muirjs/proteus-node": "~0.0.2",
+    "@muirjs/proteus-node-test": "~0.0.2",
+    "@muirjs/siryn-node-test": "~0.0.2",
+    "@stryker-mutator/api": "^10.1.1",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/typescript-checker": "^10.1.1",
     "@types/node": "^22.20.5",
+    "@typescript-eslint/parser": "^8.72.0",
+    "eslint": "^10.13.0",
     "typescript": "^6.0.3"
   }
 }
