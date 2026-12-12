@@ -192,6 +192,16 @@ describe('runAll', { concurrency: true }, () => {
     assert.equal(result(ctx, 'c1/thermos/opus/run-1', 'low')['failed'], failed);
   });
 
+  it('lets the other worker finish its paid run, then starts no new one and throws, when a worker throws', async (t) => {
+    const { ctx, calls, dirty } = setup(t);
+    dirty.set(join(ctx.root, 'repos', 'c2'), '?? stray.txt');
+
+    await assert.rejects(runAll(ctx, 'default', /run-1$/, 2), { message: /repos.c2 has changes before c2\/thermos\/opus\/run-1/ });
+
+    assert.equal(calls.length, 1);
+    assert.equal(result(ctx, 'c1/thermos/opus/run-1')['failed'], false);
+  });
+
   it('refuses a checkout with changes before a run', async (t) => {
     const { ctx, dirty } = setup(t);
     await runAll(ctx, 'low', /thermos\/opus/, 1);
@@ -248,8 +258,8 @@ describe('readSession', () => {
 });
 
 describe('setAside', () => {
-  it('moves a run’s files into a new aside folder each time, so the run runs again', async (t) => {
-    const { ctx, calls } = setup(t);
+  it('moves a failed run’s files into a new aside folder each time, so the run runs again', async (t) => {
+    const { ctx, calls } = setup(t, () => ({ status: 1 }));
     await runAll(ctx, 'low', /thermos\/opus/, 1);
 
     assert.deepEqual(setAside(ctx, 'low', /c1\/thermos\//), ['c1/thermos/opus/run-1']);
@@ -260,6 +270,15 @@ describe('setAside', () => {
     assert.deepEqual(readdirSync(dir).sort(), ['aside-1', 'aside-2']);
     assert.deepEqual(readdirSync(join(dir, 'aside-2')).sort(), ['prompt.md', 'result.json', 'session.json']);
     assert.equal(calls.length, 2);
+  });
+
+  it('keeps finished, limit-stopped and unstarted runs', async (t) => {
+    const { ctx } = setup(t, (call) => (call === 2 ? { result: "You've hit your session limit" } : {}));
+    await runAll(ctx, 'low', /c1\/thermos\/opus/, 1);
+    await runAll(ctx, 'low', /c1\/thermos\/sonnet/, 1);
+
+    assert.deepEqual(setAside(ctx, 'low', /./), []);
+    assert.deepEqual(status(ctx, 'low', /c1\/thermos\//), ['done    c1/thermos/opus/run-1', 'limit   c1/thermos/sonnet/run-1']);
   });
 });
 
@@ -441,7 +460,7 @@ describe('main', { concurrency: true }, () => {
   });
 
   it('lists every run it sets aside', async (t) => {
-    const { ctx, lines } = setup(t);
+    const { ctx, lines } = setup(t, () => ({ isError: true }));
     await main(['run', 'low', '--only', 'opus'], ctx);
     lines.length = 0;
 
@@ -459,16 +478,23 @@ describe('main', { concurrency: true }, () => {
     assert.equal(calls.length, 3);
   });
 
-  it('reruns the selected runs', async (t) => {
-    const { ctx, calls, lines } = setup(t, (call) => (call === 3 ? { result: "You've hit your limit" } : {}));
+  it('reruns the failed runs, resumes after a limit stop and never runs a finished run again', async (t) => {
+    const replies: Reply[] = [{ status: 1 }, { result: "You've hit your limit" }];
+    const { ctx, calls, lines } = setup(t, (call) => replies[call - 1] ?? {});
     await main(['run', 'low', '--only', 'thermos/opus'], ctx);
     lines.length = 0;
 
+    assert.equal(await main(['rerun', 'low', '--only', 'thermos/opus'], ctx), 3);
     assert.equal(await main(['rerun', 'low', '--only', 'thermos/opus'], ctx), 0);
-    assert.deepEqual(lines, ['set aside: c1/thermos/opus/run-1', 'ran c1/thermos/opus/run-1 $1.5']);
-    assert.equal(await main(['rerun', 'low', '--only', 'c1/thermos/opus'], ctx), 3);
-    assert.equal(await main(['rerun', 'low', '--only', 'nothing'], ctx), 0);
-    assert.equal(lines.at(-1), 'set aside: none');
+    assert.equal(await main(['rerun', 'low', '--only', 'thermos/opus'], ctx), 0);
+
+    assert.deepEqual(lines, [
+      'set aside: c1/thermos/opus/run-1',
+      'limit c1/thermos/opus/run-1',
+      'set aside: none',
+      'ran c1/thermos/opus/run-1 $1.5',
+      'set aside: none',
+    ]);
     assert.equal(calls.length, 3);
   });
 

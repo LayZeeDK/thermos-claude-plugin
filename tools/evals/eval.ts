@@ -6,7 +6,7 @@
 // `prepare` fetches each case's checkout and installs its dependencies, so the reviews do not pay for it.
 //
 // A run is done when its result.json exists. `run` skips done runs and starts no new run after a usage-limit stop;
-// `rerun` sets the matching runs' files aside and runs them again.
+// `rerun` sets the matching failed runs' files aside and runs them again; a finished run is never paid for twice.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -57,6 +57,10 @@ function readJson(path: string): unknown {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value instanceof Object && !Array.isArray(value);
+}
+
+function isFailed(result: unknown): boolean {
+  return isRecord(result) && result['failed'] === true;
 }
 
 /**
@@ -176,7 +180,7 @@ export function selectRuns(ctx: Context, round: Round, only: RegExp): Run[] {
 
 /**
  * Runs the selected reviews: one case at a time per worker, since a case's runs share its checkout. After a limit stop
- * no worker starts another run.
+ * or an error no worker starts another run; a run in progress finishes before an error is thrown.
  */
 export async function runAll(ctx: Context, round: Round, only: RegExp, concurrency: number): Promise<Outcome[]> {
   const shas = armShas(ctx, round);
@@ -201,24 +205,35 @@ export async function runAll(ctx: Context, round: Round, only: RegExp, concurren
           break;
         }
 
-        // Stryker disable next-line StringLiteral: plugins holds every arm of ARMS, which planRuns draws from, so the fallback is never used.
-        const outcome = await runOne(ctx, round, run, plugins.get(run.arm.name) ?? '');
-        outcomes.push(outcome);
-        stopped ||= outcome === 'limit';
+        try {
+          // Stryker disable next-line StringLiteral: plugins holds every arm of ARMS, which planRuns draws from, so the fallback is never used.
+          const outcome = await runOne(ctx, round, run, plugins.get(run.arm.name) ?? '');
+          outcomes.push(outcome);
+          stopped ||= outcome === 'limit';
+        } catch (error) {
+          stopped = true;
+          throw error;
+        }
       }
     }
   };
-  await Promise.all(Array.from({ length: concurrency }, worker));
+  const settled = await Promise.allSettled(Array.from({ length: concurrency }, worker));
+  const failure = settled.find((entry) => entry.status === 'rejected');
+
+  if (failure !== undefined) {
+    throw failure.reason;
+  }
 
   return outcomes;
 }
 
-/** Moves the matching runs' files into an `aside-<n>` folder, so `run` runs them again. */
+/** Moves the files of the matching failed runs into an `aside-<n>` folder, so `run` runs them again. */
 export function setAside(ctx: Context, round: Round, only: RegExp): string[] {
   return selectRuns(ctx, round, only).flatMap((run) => {
     const dir = runDir(ctx, round, run);
+    const resultPath = join(dir, 'result.json');
 
-    if (!existsSync(dir)) {
+    if (!existsSync(resultPath) || !isFailed(readJson(resultPath))) {
       return [];
     }
 
@@ -347,9 +362,7 @@ export function status(ctx: Context, round: Round, only: RegExp): string[] {
     const resultPath = join(dir, 'result.json');
 
     if (existsSync(resultPath)) {
-      const result = readJson(resultPath);
-
-      return `${isRecord(result) && result['failed'] === true ? 'failed ' : 'done   '} ${run.id}`;
+      return `${isFailed(readJson(resultPath)) ? 'failed ' : 'done   '} ${run.id}`;
     }
 
     const limited = existsSync(dir) && readdirSync(dir).some((name) => name.startsWith('session-limit-'));
