@@ -43,6 +43,7 @@ describe('applyEdits', () => {
     [[{ after: 'one', insert: ['1a', '1b'] }], 'one\n1a\n1b\ntwo $\nthree\n'],
     [[{ section: 'one', until: 'three', sha256: SECTION, to: ['A', 'B', 'C'] }], 'A\nB\nC\nthree\n'],
     [[{ section: 'two', until: 'three', sha256: sha256('two $'), to: [] }], 'one\nthree\n'],
+    [[{ section: 'two', until: 't', sha256: sha256('two $'), to: [] }], 'one\nthree\n'],
     [
       [
         { from: 'three', to: 'four' },
@@ -114,16 +115,16 @@ describe('generate', () => {
     );
   });
 
-  it('rejects overrides that name no generated file', () => {
+  muirTestEach([
+    [['out/c.md', 'out/d.md'], 'out/c.md, out/d.md'],
+    [['out/c.md'], 'out/c.md'],
+  ])('rejects overrides that name no generated file: %j', (unknownPaths, listed) => {
     const overrides: readonly Override[] = [
-      { path: 'out/c.md', edit: { from: 'x', to: 'y' }, evidence: 'e' },
+      ...unknownPaths.map((path) => ({ path, edit: { from: 'x', to: 'y' }, evidence: 'e' })),
       { path: 'out/a.md', edit: { from: 'ONE', to: 'y' }, evidence: 'e' },
-      { path: 'out/d.md', edit: { from: 'x', to: 'y' }, evidence: 'e' },
     ];
 
-    assert.throws(() => generate(read, FAKE_FILES, overrides), {
-      message: 'overrides name no generated file: out/c.md, out/d.md',
-    });
+    assert.throws(() => generate(read, FAKE_FILES, overrides), { message: `overrides name no generated file: ${listed}` });
   });
 
   it('names the upstream file an override no longer matches', () => {
@@ -306,6 +307,16 @@ describe('command line', () => {
     writeFileSync(importer, `await import(${JSON.stringify(pathToFileURL(script).href)});\n`);
 
     const result = runNode(importer, '--check');
+
+    assert.deepEqual([result.status, result.stdout, result.stderr], [0, '', '']);
+    assert.ok(!existsSync(join(root, OUT_DIRS[0])));
+  });
+
+  it('does nothing when code with no script path imports it', (t) => {
+    const { root, script } = setup(t);
+    const code = `await import(${JSON.stringify(pathToFileURL(script).href)});`;
+
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: tmpdir(), encoding: 'utf8', windowsHide: true });
 
     assert.deepEqual([result.status, result.stdout, result.stderr], [0, '', '']);
     assert.ok(!existsSync(join(root, OUT_DIRS[0])));

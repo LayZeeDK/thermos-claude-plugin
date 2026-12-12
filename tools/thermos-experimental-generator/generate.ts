@@ -34,6 +34,7 @@ export function parse(path: string, text: string): string[] {
 }
 
 /** Index of the one line at or after `from` that starts with `prefix`. */
+// Stryker disable next-line MuirProteusJsNumericLiteral: every index is at least 0, so a default of -1 selects the same lines.
 function findLine(lines: readonly string[], prefix: string, source: string, from = 0): number {
   const matches = lines.flatMap((line, i) => (i >= from && line.startsWith(prefix) ? [i] : []));
 
@@ -65,6 +66,7 @@ export function applyEdits(source: string, text: string, edits: readonly Edit[])
     const lines = current.split('\n');
 
     if ('after' in edit) {
+      // Stryker disable next-line MuirProteusJsNumericLiteral: splice treats a negative deleteCount as 0.
       lines.splice(findLine(lines, edit.after, source) + 1, 0, ...edit.insert);
     } else if ('line' in edit) {
       lines.splice(findLine(lines, edit.line, source), 1, ...edit.to);
