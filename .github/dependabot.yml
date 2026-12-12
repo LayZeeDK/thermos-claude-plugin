@@ -27,10 +27,12 @@ updates:
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
     groups:
       # The runner and mutators peer-depend on Stryker core, so they move together.
+      # dev-dependencies excludes the same list.
       stryker:
         patterns: ['@stryker-mutator/*', '@muirjs/*']
-      # Dependabot ranks dependency-type above patterns, so without the
-      # exclusion this group takes the stryker group's packages.
+      # Dependabot ranks a group without patterns as "more specific" than a
+      # wildcard pattern, so without the exclusion this group takes the
+      # stryker group's packages.
       dev-dependencies:
         dependency-type: development
         exclude-patterns: ['@stryker-mutator/*', '@muirjs/*']

@@ -1,7 +1,7 @@
 name: CodeQL
 
-# Advanced setup: default setup does not run on Dependabot pull requests,
-# so the ruleset's required Analyze checks never reported there.
+# Advanced setup, because default setup skips Dependabot pull requests.
+# The main ruleset requires these job names and /language: categories.
 on:
   push:
     branches: [main]
