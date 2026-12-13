@@ -276,7 +276,7 @@ export const sharedOverrides: readonly Override[] = [
     path: DEEP_RUBRIC_PATH,
     edit,
     evidence:
-      'Plan B1. Synthesis S2: boosters are "a secondary, uncalibrated effort signal" (unhobbling 2026-12-08, +11% cost per ticket, no accuracy gain); effort sets depth on 5.5 models (prompting-opus-5-5.md, prompting-sonnet-5-5.md). Override pass 2026-12-13: the first B1 wording added "trace before you report" gates beside B2\'s "report it unconfirmed"; at low effort thermos-claude\'s weighted recall fell below /thermos on all 6 diff-and-model pairs (Opus 62% vs 72%, Sonnet 66% vs 74%, runs at low effort only), so every candidate is reported and an untraced one marked unconfirmed (lars-review-agent-instructions findings W1, M4; synthesis V4).',
+      'Plan B1. Synthesis S2: boosters are "a secondary, uncalibrated effort signal" (unhobbling 2026-12-08, +11% cost per ticket, no accuracy gain); effort sets depth on 5.5 models (prompting-opus-5-5.md, prompting-sonnet-5-5.md). Override pass 2026-12-13: the first B1 wording added "trace before you report" gates beside B2\'s "report it unconfirmed"; at low effort thermos-claude\'s weighted recall fell below /thermos on all 6 diff-and-model pairs (first low round, counting only runs whose reviewers ran at low effort: Opus 62% vs 72%, Sonnet 66% vs 74%), so every candidate is reported and an untraced one marked unconfirmed (lars-review-agent-instructions findings W1, M4; synthesis V4).',
   })),
   {
     path: QUALITY_RUBRIC_PATH,
