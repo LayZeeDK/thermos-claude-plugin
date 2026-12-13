@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -43,6 +45,20 @@ describe('command line', () => {
       [refused.status, refused.stderr, allowed.status, allowed.stderr, garbled.status],
       [2, `eval-judge may write only judge/<case>/verdicts.json, not ${resolve('D:/repo/x.ts')}\n`, 0, '', 2],
     );
+  });
+
+  it('refuses a write when started through a linked folder', (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'evals-guard-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const linked = join(root, 'evals');
+    symlinkSync(import.meta.dirname, linked, 'junction');
+    const refused = spawnSync(process.execPath, [join(linked, 'judge-write-guard.ts')], {
+      input: JSON.stringify(write('D:/repo/x.ts')),
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+
+    assert.equal(refused.status, 2);
   });
 
   it('does nothing when imported from code with no script path', () => {

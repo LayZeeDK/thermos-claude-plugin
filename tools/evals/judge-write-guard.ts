@@ -1,7 +1,7 @@
 // PreToolUse hook of the eval-judge agent: a judge may write only a file named verdicts.json in a folder under a
 // folder named judge, so text in the reviews or the checkout cannot have it change the harness, the labels or the
 // reports. It does not tell one case's verdicts from another's.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -23,7 +23,7 @@ export function refusal(input: unknown): string | null {
   return `eval-judge may write only judge/<case>/verdicts.json, not ${full}`;
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   let input: unknown = null;
 
   try {
