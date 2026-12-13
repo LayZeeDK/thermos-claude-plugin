@@ -109,12 +109,12 @@ export function prepareCheckout(entry: Case, dest: string, remote: string): void
   git(partial, ['cat-file', '-e', `${entry.base}^{commit}`]);
 
   if (entry.install !== undefined) {
-    // Stryker disable next-line BooleanLiteral: a child that is not detached shares the parent's console, so there is no window to hide.
     const result = spawnSync(entry.install, {
       cwd: partial,
       env: installEnv(process.env),
       shell: true,
       stdio: 'inherit',
+      // Stryker disable next-line BooleanLiteral: a child that is not detached shares the parent's console, so there is no window to hide.
       windowsHide: true,
     });
 

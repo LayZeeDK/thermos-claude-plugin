@@ -370,6 +370,7 @@ describe('blind and score', { concurrency: true }, () => {
 
     const judge = join(ctx.root, 'default', 'judge');
     assert.deepEqual(lines, [join(judge, 'c1', 'brief.md'), join(judge, 'c2', 'brief.md')]);
+    assert.equal(labelsPath(ctx, 'default', 'c1'), join(ctx.root, 'default', 'labels', 'c1.json'));
     const mapping = (key: string): Record<string, string> => JSON.parse(readFileSync(labelsPath(ctx, 'default', key), 'utf8'));
     assert.deepEqual(Object.values(mapping('c1')).sort(), planRuns([ctx.cases[0]!], 'default').filter((run) => run.k === 1).map((run) => run.id).sort());
     assert.deepEqual(readdirSync(join(judge, 'c1')).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'brief.md', 'diff.patch', 'log.txt']);
