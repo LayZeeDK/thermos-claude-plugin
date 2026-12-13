@@ -42,7 +42,7 @@ const installEnvNames = new Set([
 
 /**
  * The variables a case's install may see: those a shell, Node.js, fnm and a package manager need, including a proxy
- * and extra CA certificates, and no tokens or keys.
+ * and extra CA certificates, and no tokens or keys beyond credentials a proxy URL carries.
  */
 export function installEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(
