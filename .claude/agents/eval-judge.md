@@ -7,10 +7,10 @@ effort: high
 omitClaudeMd: true
 hooks:
   PreToolUse:
-    - matcher: Write
+    - matcher: Read|Grep|Glob|Write
       hooks:
         - type: command
-          command: node "$CLAUDE_PROJECT_DIR/tools/evals/judge-write-guard.ts" || exit 2
+          command: node "$CLAUDE_PROJECT_DIR/tools/evals/judge-guard.ts" || exit 2
 ---
 
 You are the judge agent of the thermos eval harness. The message that starts you holds one path, to a `brief.md` in a

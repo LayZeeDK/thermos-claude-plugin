@@ -13,7 +13,8 @@
 // are gone, and `score` refuses it if a judged report changed. To judge such a case again, move its verdicts.json aside.
 //
 // `blind` prints one brief path per case. Start one judge per brief with the Agent tool, `subagent_type: "eval-judge"`
-// (.claude/agents/eval-judge.md, which grants no shell), and the prompt "Follow the brief at <path>."
+// (.claude/agents/eval-judge.md, which grants no shell), and the prompt "Follow the brief at <path>." Its hook binds
+// each judge to the case of the first brief it reads, so start each judge on its own brief.
 import { spawn, type SpawnOptions } from 'node:child_process';
 import type { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -252,8 +253,8 @@ export async function runAll(ctx: Context, round: Round, only: RegExp, concurren
 }
 
 /**
- * A case's labels, kept outside the judge's folder: the judge cannot write them (its Write hook), and its brief tells
- * it to read only its own folder and the checkout.
+ * A case's labels, kept outside the judge's folder, where the judge's hook (judge-guard.ts) lets it neither read nor
+ * write them.
  */
 export function labelsPath(ctx: Context, round: Round, key: string): string {
   return join(ctx.root, round, 'labels', `${key}.json`);
