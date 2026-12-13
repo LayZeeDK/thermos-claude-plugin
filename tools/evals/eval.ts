@@ -19,9 +19,23 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { changes, git, githubRemote, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
+import { changeRecord, changes, git, githubRemote, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
 import { labelRuns, parseVerdicts, pool, scoreDiff, scrub, type Pooled, type Row } from './judging.ts';
-import { ARMS, ROUND_NAMES, isLimitStop, parseCases, planRuns, prompt, scope, type Arm, type Case, type Round, type Run } from './matrix.ts';
+import {
+  ARMS,
+  ROUND_NAMES,
+  ROUNDS,
+  isLimitStop,
+  parseCases,
+  planRuns,
+  prompt,
+  scope,
+  type Arm,
+  type Case,
+  type Round,
+  type Rounds,
+  type Run,
+} from './matrix.ts';
 import { findSubagentsDir, reviewerReports } from './transcript.ts';
 
 export interface Context {
@@ -30,6 +44,7 @@ export interface Context {
   /** This repository, whose refs the arms are staged from. */
   readonly repoRoot: string;
   readonly cases: readonly Case[];
+  readonly rounds: Rounds;
   readonly projectsRoot: string;
   /** Runs `run-slim.ts` with these arguments and resolves to its exit status. */
   readonly runSlim: (args: readonly string[]) => Promise<number | null>;
@@ -39,6 +54,7 @@ export interface Context {
   readonly prepare: (entry: Case, dest: string) => void;
   readonly changes: (checkout: string) => string;
   readonly reset: (checkout: string) => void;
+  readonly record: (checkout: string, base: string) => { diff: string; log: string };
   readonly log: (line: string) => void;
 }
 
@@ -180,7 +196,7 @@ export async function runOne(ctx: Context, round: Round, run: Run, plugin: strin
 }
 
 export function selectRuns(ctx: Context, round: Round, only: RegExp): Run[] {
-  return planRuns(ctx.cases, round).filter((run) => only.test(run.id));
+  return planRuns(ctx.cases, round, ctx.rounds).filter((run) => only.test(run.id));
 }
 
 /**
@@ -271,7 +287,7 @@ export function setAside(ctx: Context, round: Round, only: RegExp): string[] {
 
 /** Writes each finished run's reviewer reports to reports.md and its synthesis to synthesis.md; returns problems. */
 export function writeReports(ctx: Context, round: Round): string[] {
-  return planRuns(ctx.cases, round).flatMap((run) => {
+  return planRuns(ctx.cases, round, ctx.rounds).flatMap((run) => {
     const dir = runDir(ctx, round, run);
 
     if (!existsSync(join(dir, 'result.json'))) {
@@ -327,7 +343,7 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
   const template = readFileSync(join(import.meta.dirname, 'judge-brief.md'), 'utf8');
 
   return ctx.cases.flatMap((entry) => {
-    const runs = planRuns([entry], round).filter((run) => hasReports(ctx, round, run.id));
+    const runs = planRuns([entry], round, ctx.rounds).filter((run) => hasReports(ctx, round, run.id));
     const labelled = judgedIds(ctx, round, entry);
 
     if (labelled !== undefined) {
@@ -355,10 +371,13 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
     }
 
     writeFileSync(join(judgeDir, 'mapping.json'), `${JSON.stringify(Object.fromEntries(labels), null, 2)}\n`);
+    const { diff, log } = ctx.record(checkoutDir(ctx, entry), entry.base);
+    writeFileSync(join(judgeDir, 'diff.patch'), diff);
+    writeFileSync(join(judgeDir, 'log.txt'), log);
     const known = knownVerdicts(knownRoot, entry.key);
     const values: Record<string, string> = {
       INPUT_DIR: judgeDir,
-      SCOPE: scope(entry).replace(', checked out here as HEAD', ''),
+      SCOPE: `${scope(entry).split(', checked out here as HEAD')[0]}.`,
       CHECKOUT: checkoutDir(ctx, entry),
       OUTPUT: join(judgeDir, 'verdicts.json'),
       DIFF: entry.key,
@@ -397,6 +416,12 @@ export function score(ctx: Context, round: Round): { rows: Row[]; pooled: Pooled
     }
 
     const labels = readLabels(join(judgeDir, 'mapping.json'));
+
+    // The judge can write to its folder; labels that blind would not give these runs mean mapping.json was edited.
+    if (JSON.stringify(labelRuns(Object.values(labels))) !== JSON.stringify(Object.entries(labels))) {
+      throw new Error(`${judgeDir}: mapping.json does not hold the labels blind gives these runs`);
+    }
+
     const changed = Object.entries(labels).filter(
       ([label, id]) => !hasReports(ctx, round, id) || readFileSync(join(judgeDir, `${label}.md`), 'utf8') !== judgedText(ctx, round, entry, id),
     );
@@ -526,6 +551,7 @@ export function liveContext(
     root: env['THERMOS_EVALS_ROOT'] ?? 'C:/tmp/slim-claude-p/thermos-evals',
     repoRoot,
     cases: parseCases(readFileSync(join(import.meta.dirname, 'cases.json'), 'utf8')),
+    rounds: ROUNDS,
     projectsRoot: join(home, '.claude', 'projects'),
     runSlim: (args) =>
       new Promise((resolve) => {
@@ -537,6 +563,7 @@ export function liveContext(
     prepare: (entry, dest) => prepareCheckout(entry, dest, githubRemote(entry.repo)),
     changes,
     reset: resetCheckout,
+    record: changeRecord,
     log: (line) => console.log(line),
   };
 }

@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 import { muirTestEach } from '@muirjs/madrox-node-test';
 
-import { changes, git, githubRemote, installEnv, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
+import { changeRecord, changes, git, githubRemote, installEnv, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
 import type { Case } from './matrix.ts';
 
 // The fixtures run git without the user's global config, whose hooks start a shell on every commit and checkout.
@@ -215,6 +215,20 @@ describe('installEnv', () => {
 
   muirTestEach(['GH_TOKEN', 'ANTHROPIC_API_KEY', 'NPM_TOKEN', 'XFNM_DIR'])('drops %s', (name) => {
     assert.deepEqual(installEnv({ [name]: 'v' }), {});
+  });
+});
+
+describe('changeRecord', () => {
+  it('holds the diff from the base to the head and the commits between', (t) => {
+    const { root, entry, remote } = setup(t);
+    const dest = join(root, 'checkout');
+    prepareCheckout(entry, dest, remote);
+
+    const { diff, log } = changeRecord(dest, entry.base);
+
+    assert.match(diff, /^diff --git a\/plugins\/p\/skills\/s\/SKILL\.md b\/plugins\/p\/skills\/s\/SKILL\.md\n[\s\S]*-old\n\+new\n$/);
+    assert.match(log, /^commit [0-9a-f]{40}\n[\s\S]*\n {4}change\n$/);
+    assert.equal(log.includes('    base\n'), false);
   });
 });
 

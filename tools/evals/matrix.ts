@@ -41,7 +41,9 @@ export const ARMS: readonly Arm[] = [
  * Lars, 2026-12-12: default effort for the main round; the low round is a harm check. Lars, 2026-12-13, "1-2: OK": the
  * low round gets two more runs per cell, after its first run showed lower recall for thermos-claude on both models.
  */
-export const ROUNDS: Readonly<Record<Round, { readonly effort: string | null; readonly runsPerCell: number }>> = {
+export type Rounds = Readonly<Record<Round, { readonly effort: string | null; readonly runsPerCell: number }>>;
+
+export const ROUNDS: Rounds = {
   default: { effort: null, runsPerCell: 2 },
   low: { effort: 'low', runsPerCell: 3 },
 };
@@ -127,8 +129,8 @@ export function parseCases(json: string): Case[] {
 }
 
 /** Every run of a round: each case in the round, times each arm, model and run number. */
-export function planRuns(cases: readonly Case[], round: Round): Run[] {
-  const { effort, runsPerCell } = ROUNDS[round];
+export function planRuns(cases: readonly Case[], round: Round, rounds: Rounds = ROUNDS): Run[] {
+  const { effort, runsPerCell } = rounds[round];
 
   return cases
     .filter((entry) => entry.rounds.includes(round))

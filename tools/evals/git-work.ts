@@ -69,6 +69,11 @@ export function stageArm(repo: string, sha: string, dir: string, dest: string): 
   renameSync(partial, dest);
 }
 
+/** The change as its judge reads it, so the judge needs no shell: the diff from the base to the head, and the commits. */
+export function changeRecord(checkout: string, base: string): { diff: string; log: string } {
+  return { diff: `${git(checkout, ['diff', `${base}..HEAD`])}\n`, log: `${git(checkout, ['log', `${base}..HEAD`])}\n` };
+}
+
 /** Lists what a run changed in the checkout; empty when the tree is clean. */
 export function changes(checkout: string): string {
   return git(checkout, ['status', '--porcelain']);

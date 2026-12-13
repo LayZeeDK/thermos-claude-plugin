@@ -11,7 +11,7 @@ import { muirTestFor } from '@muirjs/madrox-node-test';
 
 import { armShas, blind, liveContext, main, readSession, runAll, runDir, score, setAside, status, writeReports, type Context } from './eval.ts';
 import { changes, git, resetCheckout } from './git-work.ts';
-import { parseCases, planRuns, type Case } from './matrix.ts';
+import { ROUNDS, parseCases, planRuns, type Case } from './matrix.ts';
 
 // The fixtures run git without the user's global config, whose hooks start a shell on every commit and checkout.
 const gitConfig = join(mkdtempSync(join(tmpdir(), 'evals-gitconfig-')), 'config');
@@ -57,6 +57,8 @@ function setup(t: TestContext, replies: (call: number) => Reply = () => ({})) {
     root: join(tmp, 'evals'),
     repoRoot: repo,
     cases,
+    // Two runs per cell in the default round and one in the low round keep the fixtures small.
+    rounds: { default: { effort: null, runsPerCell: 2 }, low: { effort: 'low', runsPerCell: 1 } },
     projectsRoot: join(tmp, 'projects'),
     runSlim: async (args) => {
       calls.push([...args]);
@@ -84,6 +86,7 @@ function setup(t: TestContext, replies: (call: number) => Reply = () => ({})) {
     },
     changes: (checkout) => dirty.get(checkout) ?? '',
     reset: (checkout) => dirty.delete(checkout),
+    record: (checkout, base) => ({ diff: `diff of ${checkout} from ${base}\n`, log: `log of ${checkout} from ${base}\n` }),
     log: (line) => lines.push(line),
   };
 
@@ -91,7 +94,7 @@ function setup(t: TestContext, replies: (call: number) => Reply = () => ({})) {
 }
 
 function result(ctx: Context, id: string, round: 'default' | 'low' = 'default'): Record<string, unknown> {
-  const run = planRuns(ctx.cases, round).find((candidate) => candidate.id === id);
+  const run = planRuns(ctx.cases, round, ctx.rounds).find((candidate) => candidate.id === id);
   assert.ok(run);
 
   return JSON.parse(readFileSync(join(runDir(ctx, round, run), 'result.json'), 'utf8'));
@@ -368,14 +371,16 @@ describe('blind and score', { concurrency: true }, () => {
     assert.deepEqual(lines, [join(judge, 'c1', 'brief.md'), join(judge, 'c2', 'brief.md')]);
     const mapping = (key: string): Record<string, string> => JSON.parse(readFileSync(join(judge, key, 'mapping.json'), 'utf8'));
     assert.deepEqual(Object.values(mapping('c1')).sort(), planRuns([ctx.cases[0]!], 'default').filter((run) => run.k === 1).map((run) => run.id).sort());
-    assert.deepEqual(readdirSync(join(judge, 'c1')).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'brief.md', 'mapping.json']);
+    assert.deepEqual(readdirSync(join(judge, 'c1')).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'brief.md', 'diff.patch', 'log.txt', 'mapping.json']);
+    assert.equal(readFileSync(join(judge, 'c1', 'diff.patch'), 'utf8'), `diff of ${join(ctx.root, 'repos', 'c1')} from ${base}\n`);
+    assert.equal(readFileSync(join(judge, 'c1', 'log.txt'), 'utf8'), `log of ${join(ctx.root, 'repos', 'c1')} from ${base}\n`);
     assert.equal(readFileSync(join(judge, 'c1', 'R01.md'), 'utf8'), `report of ${mapping('c1')['R01']} by the review`.replace(/thermos-claude|thermos/g, 'the review'));
     assert.equal(readFileSync(join(judge, 'c2', 'R01.md'), 'utf8'), `report of ${mapping('c2')['R01']} by thermos-claude`);
     const brief = readFileSync(join(judge, 'c1', 'brief.md'), 'utf8');
     assert.equal(brief.includes('{{'), false);
     assert.equal(brief.includes(`Input directory: \`${join(judge, 'c1')}\``), true);
     assert.equal(brief.includes(`The change: PR #1 of org/app (base ${base.slice(0, 10)}`), true);
-    assert.equal(brief.includes(`head ${'b'.repeat(10)}); diff it with \`git diff ${base}..HEAD\`.`), true);
+    assert.equal(brief.includes(`head ${'b'.repeat(10)}).\n`), true);
     assert.equal(brief.includes(`Your output file: \`${join(judge, 'c1', 'verdicts.json')}\``), true);
     assert.equal(brief.includes(`checkout of the change's head: \`${join(ctx.root, 'repos', 'c1')}\``), true);
     assert.equal(brief.includes(`"diff": "c1"`), true);
@@ -393,7 +398,7 @@ describe('blind and score', { concurrency: true }, () => {
     assert.deepEqual(blind(ctx, 'default', join(ctx.root, 'missing')), [join(ctx.root, 'default', 'judge', 'c1', 'brief.md')]);
 
     assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge')), ['c1']);
-    assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge', 'c1')).length, 6);
+    assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge', 'c1')).length, 8);
     assert.equal(readFileSync(join(ctx.root, 'default', 'judge', 'c1', 'brief.md'), 'utf8').includes('other review runs: none.'), true);
   });
 
@@ -443,6 +448,19 @@ describe('blind and score', { concurrency: true }, () => {
     assert.throws(() => score(ctx, 'default'), { message: `${join(judgeDir, 'mapping.json')}: expected labels mapped to run ids` });
   });
 
+  it('refuses a mapping whose labels blind would not give its runs', async (t) => {
+    const { ctx } = await judged(t);
+    blind(ctx, 'default', join(ctx.root, 'missing'));
+    const judgeDir = join(ctx.root, 'default', 'judge', 'c1');
+    const labels: Record<string, string> = JSON.parse(readFileSync(join(judgeDir, 'mapping.json'), 'utf8'));
+    const [first, second] = Object.keys(labels);
+    assert.ok(first !== undefined && second !== undefined);
+    writeFileSync(join(judgeDir, 'mapping.json'), JSON.stringify({ ...labels, [first]: labels[second], [second]: labels[first] }));
+    writeFileSync(join(judgeDir, 'verdicts.json'), '{}');
+
+    assert.throws(() => score(ctx, 'default'), { message: `${judgeDir}: mapping.json does not hold the labels blind gives these runs` });
+  });
+
   it('keeps a judged case’s labels, and drops stale reports when blinding again', async (t) => {
     const { ctx } = await judged(t);
     const judgeDir = join(ctx.root, 'default', 'judge', 'c1');
@@ -461,6 +479,8 @@ describe('blind and score', { concurrency: true }, () => {
       'R04.md',
       'R09.md.bak',
       'brief.md',
+      'diff.patch',
+      'log.txt',
       'mapping.json',
       'notes.md',
       'xR09.md',
@@ -736,12 +756,12 @@ describe('command line', () => {
     const root = mkdtempSync(join(tmpdir(), 'evals-cli-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
 
-    const statusRun = runNode([script, 'status', 'low', '--only', '^nx35143/thermos/'], root);
+    const statusRun = runNode([script, 'status', 'low', '--only', '^nx35143/thermos/opus/'], root);
     const usage = runNode([script], root);
 
     assert.deepEqual(
       [statusRun.status, statusRun.stdout],
-      [0, 'pending nx35143/thermos/opus/run-1\npending nx35143/thermos/sonnet/run-1\n'],
+      [0, 'pending nx35143/thermos/opus/run-1\npending nx35143/thermos/opus/run-2\npending nx35143/thermos/opus/run-3\n'],
     );
     assert.equal(usage.status, 2);
   });
