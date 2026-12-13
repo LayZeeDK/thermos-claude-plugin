@@ -329,7 +329,7 @@ export const sharedOverrides: readonly Override[] = [
       insert: [
         '- For each finding, say what you read to confirm it and what you inferred. When a step that decides the ' +
           'finding was not checked, or cannot be checked with the code available here, report it anyway, at the ' +
-          'priority it has if that step holds: name that step, mark the finding unconfirmed, and say what check ' +
+          'severity it has if that step holds: name that step, mark the finding unconfirmed, and say what check ' +
           'would settle it.',
       ],
     },
@@ -494,12 +494,12 @@ export const sharedOverrides: readonly Override[] = [
     edit: {
       from: 'ask it to return prioritized findings with file references and evidence.',
       to:
-        'ask it to return prioritized findings with file references and evidence. In the context, name the base ' +
+        'ask it to return its findings in its rubric\'s report shape. In the context, name the base ' +
         'and head refs and the changed files, so each reviewer reads the diff and the files with its own tools ' +
         'rather than only from pasted text.',
     },
     evidence:
-      'Plan B7: pasted text is the weak path for injected instructions (Opus 5.5: 2% at default effort, 7.4% at max) and tool results the strong one (prompting-opus-5-5.md); global CLAUDE.md "Hand over untrusted text as a URL or path when you can".',
+      'Plan B7: pasted text is the weak path for injected instructions (Opus 5.5: 2% at default effort, 7.4% at max) and tool results the strong one (prompting-opus-5-5.md); global CLAUDE.md "Hand over untrusted text as a URL or path when you can". Review round 2: "prioritized" named a second scale, since "priority order" is the code-quality rubric\'s category order; the brief asks for the rubric\'s report shape (lars-review-agent-instructions finding J2).',
   },
   // B8: the synthesis checks each finding's evidence and keeps the two reviewers' findings apart.
   {
