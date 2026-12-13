@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
@@ -69,6 +69,7 @@ describe('parseCall', () => {
     ['Write', { file_path: '' }, 'eval-judge: Write call names no path it may use'],
     ['Glob', {}, 'eval-judge: Glob call names no path it may use'],
     ['Bash', { command: 'ls' }, 'eval-judge: Bash call names no path it may use'],
+    ['Bash', { pattern: '*', path: 'src' }, 'eval-judge: Bash call names no path it may use'],
     [undefined, {}, 'eval-judge:  call names no path it may use'],
   ])('refuses a %s call that names no path it may use', (tool, toolInput, reason) => {
     assert.equal(parseCall({ agent_id: 'a-1', tool_name: tool, tool_input: toolInput }), reason);
@@ -81,6 +82,7 @@ describe('parseCall', () => {
     ['Grep', { pattern: 'x' }, resolve('/w')],
     ['Glob', { pattern: 'src/R*.md' }, resolve('/w', 'src')],
     ['Glob', { pattern: 'src/*' }, resolve('/w', 'src')],
+    ['Glob', { pattern: 'src/*/a.ts' }, resolve('/w', 'src')],
     ['Glob', { pattern: 'src/a.ts', path: 'p' }, resolve('/w', 'p', 'src/a.ts')],
     ['Glob', { pattern: '../../labels/*', path: 'p/q' }, resolve('/w', 'labels')],
   ])('reads the path of a %s call with %j', (tool, toolInput, path) => {
@@ -148,6 +150,7 @@ describe('refusal', () => {
         call('Read', { file_path: at('repos/c1x/a.ts') }),
         call('Grep', { pattern: 'x', path: root }),
         call('Glob', { pattern: '../../labels/*', path: at('low/judge/c1') }),
+        call('Read', { file_path: join(process.cwd(), 'package.json') }),
       ],
       [
         readOnly(at('low/labels/c1.json')),
@@ -157,6 +160,7 @@ describe('refusal', () => {
         readOnly(at('repos/c1x/a.ts')),
         readOnly(root),
         readOnly(at('low/labels')),
+        readOnly(realpathSync.native(join(process.cwd(), 'package.json'))),
       ],
     );
   });
@@ -217,8 +221,9 @@ describe('refusal', () => {
 
 describe('fileBindings', () => {
   it('keeps one binding per agent in a folder it creates', (t) => {
-    const dir = join(mkdtempSync(join(tmpdir(), 'evals-bindings-')), 'nested');
-    t.after(() => rmSync(dirname(dir), { recursive: true, force: true }));
+    const root = mkdtempSync(join(tmpdir(), 'evals-bindings-'));
+    const dir = join(root, 'nested', 'twice');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
     const bindings = fileBindings(dir);
     const before = bindings.get('a');
     bindings.set('a', 'C:/e/low/judge/c1');
@@ -240,8 +245,8 @@ describe('command line', () => {
     const garbled = run('not json');
 
     assert.deepEqual(
-      [brief.status, brief.stderr, refused.status, refused.stderr, garbled.status],
-      [0, '', 2, `${readOnly(at('low/labels/c1.json'))}\n`, 2],
+      [brief.status, brief.stderr, readFileSync(join(tmpdir(), 'thermos-eval-judges', agent), 'utf8'), refused.status, refused.stderr, garbled.status],
+      [0, '', at('low/judge/c1'), 2, `${readOnly(at('low/labels/c1.json'))}\n`, 2],
     );
   });
 

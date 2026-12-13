@@ -2,7 +2,7 @@
 // brief it reads. From then on it may read only the paths `blind` listed in that case's allowed.txt (its judge folder,
 // the checkout, and an earlier judging's verdicts) and write only its own verdicts.json, so text in the reviews or the
 // checkout cannot have it read the labels or the arms' run folders, or change the harness or another case's verdicts.
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -44,15 +44,16 @@ function target(tool: string, toolInput: unknown): string[] | undefined {
     return file === undefined ? undefined : [file];
   }
 
-  const path = text(field(toolInput, 'path')) ?? '.';
+  const path = text(field(toolInput, 'path'));
+  const folder = path === undefined ? [] : [path];
 
   if (tool === 'Grep') {
-    return [path];
+    return folder;
   }
 
   const pattern = text(field(toolInput, 'pattern'));
 
-  return tool === 'Glob' && pattern !== undefined ? [path, globBase(pattern)] : undefined;
+  return tool === 'Glob' && pattern !== undefined ? [...folder, globBase(pattern)] : undefined;
 }
 
 /** The hook input as a call, or why it is refused when it carries no agent id or no path the guard can check. */
@@ -87,11 +88,9 @@ function canonical(path: string): string {
 }
 
 function allowedPaths(judgeDir: string): string[] | undefined {
-  try {
-    return readFileSync(join(judgeDir, 'allowed.txt'), 'utf8').split('\n').filter(Boolean).map(canonical);
-  } catch {
-    return undefined;
-  }
+  const file = join(judgeDir, 'allowed.txt');
+
+  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(canonical) : undefined;
 }
 
 /** Why the call is refused, or null when it may go ahead; binds the judge to its case on the read of its brief. */
@@ -125,9 +124,7 @@ export function refusal(input: unknown, bindings: Bindings): string | null {
     return full === own ? null : `eval-judge may write only ${own}, not ${full}`;
   }
 
-  const allowed = allowedPaths(bound) ?? [];
-
-  if (allowed.some((path) => full === path || full.startsWith(`${path}${sep}`))) {
+  if (allowedPaths(bound)?.some((path) => full === path || full.startsWith(`${path}${sep}`)) === true) {
     return null;
   }
 
@@ -137,13 +134,7 @@ export function refusal(input: unknown, bindings: Bindings): string | null {
 /** Bindings kept as one file per agent id under the system temporary folder, outside every path a judge may write. */
 export function fileBindings(dir: string): Bindings {
   return {
-    get: (agent) => {
-      try {
-        return readFileSync(join(dir, agent), 'utf8');
-      } catch {
-        return undefined;
-      }
-    },
+    get: (agent) => (existsSync(join(dir, agent)) ? readFileSync(join(dir, agent), 'utf8') : undefined),
     set: (agent, judgeDir) => {
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, agent), judgeDir);

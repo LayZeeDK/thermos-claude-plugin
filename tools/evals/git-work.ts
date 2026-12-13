@@ -97,15 +97,16 @@ function recordIgnored(checkout: string): void {
 }
 
 /**
- * The ignored paths a run added since the install. shortcut: a file added inside an ignored folder the install
- * already made (such as node_modules) does not show; list files instead of folders if a case's runs write there.
+ * The ignored paths a run added since the install; the record and the listing both split to a last empty entry, so
+ * the empty entry is always known. shortcut: a file added inside an ignored folder the install already made (such as
+ * node_modules) does not show; list files instead of folders if a case's runs write there.
  */
 function addedIgnored(checkout: string): string[] {
   const known = new Set(readFileSync(ignoredRecord(checkout), 'utf8').split('\0'));
 
   return ignoredNow(checkout)
     .split('\0')
-    .filter((entry) => entry !== '' && !known.has(entry));
+    .filter((entry) => !known.has(entry));
 }
 
 /**
@@ -127,7 +128,7 @@ export function resetCheckout(checkout: string): void {
   git(checkout, ['clean', '-fdq']);
   // Each path is removed as written, so a name holding a wildcard cannot widen to files the install left.
   for (const added of addedIgnored(checkout)) {
-    rmSync(join(checkout, added), { recursive: true, force: true });
+    rmSync(join(checkout, added), { recursive: true });
   }
 }
 

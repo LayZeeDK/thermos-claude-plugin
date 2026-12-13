@@ -270,15 +270,21 @@ describe('resetCheckout', () => {
     assert.deepEqual([readFileSync(join(dest, '.git', 'eval-ignored'), 'utf8'), changes(dest)], ['ignored/\0', '']);
   });
 
-  it('removes an added path whose name holds a wildcard without touching the files it would match', (t) => {
+  it('removes added paths by name, a wildcard name or a folder with files, keeping what the install left and what a reuse found', (t) => {
     const { root, entry, remote } = setup(t);
     const dest = join(root, 'checkout');
-    prepareCheckout({ ...entry, install: 'echo *.log > .git/info/exclude && echo a > a.log' }, dest, remote);
+    const installed = { ...entry, install: 'echo *.log > .git/info/exclude && echo a > a.log' };
+    prepareCheckout(installed, dest, remote);
     writeFileSync(join(dest, '[ab].log'), 'run');
-    assert.equal(changes(dest), '!! [ab].log');
+    mkdirSync(join(dest, 'run.log'));
+    writeFileSync(join(dest, 'run.log', 'f'), 'run');
+
+    prepareCheckout(installed, dest, 'file:///nowhere');
+
+    assert.equal(changes(dest), '!! [ab].log\n!! run.log/');
 
     resetCheckout(dest);
 
-    assert.deepEqual([existsSync(join(dest, '[ab].log')), existsSync(join(dest, 'a.log')), changes(dest)], [false, true, '']);
+    assert.deepEqual([existsSync(join(dest, '[ab].log')), existsSync(join(dest, 'run.log')), existsSync(join(dest, 'a.log')), changes(dest)], [false, false, true, '']);
   });
 });
