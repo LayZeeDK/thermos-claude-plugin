@@ -42,7 +42,7 @@ describe('parseCases', () => {
     const cases = parseCases(readFileSync(join(import.meta.dirname, 'cases.json'), 'utf8'));
 
     assert.equal(planRuns(cases, 'default').length, 56);
-    assert.equal(planRuns(cases, 'low').length, 12);
+    assert.equal(planRuns(cases, 'low').length, 36);
   });
 
   muirTestEach([
@@ -104,12 +104,14 @@ describe('planRuns', () => {
     );
   });
 
-  it('runs the low round once per cell at low effort', () => {
+  it('runs the low round three times per cell at low effort', () => {
     const runs = planRuns([aCase(), aCase({ key: 'x2', rounds: ['default'] })], 'low');
 
+    assert.equal(runs.length, 12);
+    assert.ok(runs.every((run) => run.effort === 'low' && run.id.startsWith('x1/')));
     assert.deepEqual(
-      runs.map((run) => `${run.id} ${run.effort}`),
-      ['x1/thermos/opus/run-1 low', 'x1/thermos/sonnet/run-1 low', 'x1/thermos-claude/opus/run-1 low', 'x1/thermos-claude/sonnet/run-1 low'],
+      runs.filter((run) => run.id.startsWith('x1/thermos/opus/')).map((run) => run.id),
+      ['x1/thermos/opus/run-1', 'x1/thermos/opus/run-2', 'x1/thermos/opus/run-3'],
     );
   });
 });

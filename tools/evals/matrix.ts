@@ -37,10 +37,13 @@ export const ARMS: readonly Arm[] = [
   },
 ];
 
-/** Lars, 2026-12-12: default effort for the main round; the low round is a one-run harm check. */
+/**
+ * Lars, 2026-12-12: default effort for the main round; the low round is a harm check. Lars, 2026-12-13, "1-2: OK": the
+ * low round gets two more runs per cell, after its first run showed lower recall for thermos-claude on both models.
+ */
 export const ROUNDS: Readonly<Record<Round, { readonly effort: string | null; readonly runsPerCell: number }>> = {
   default: { effort: null, runsPerCell: 2 },
-  low: { effort: 'low', runsPerCell: 1 },
+  low: { effort: 'low', runsPerCell: 3 },
 };
 
 export interface Run {
