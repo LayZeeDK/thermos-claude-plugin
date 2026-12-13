@@ -396,6 +396,8 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
       DIFF: entry.key,
       KNOWN: known === null ? 'none' : `\`${known}\``,
     };
+    // The judge's hook (judge-guard.ts) lets it read only these paths.
+    writeFileSync(join(judgeDir, 'allowed.txt'), `${[judgeDir, checkoutDir(ctx, entry), ...(known === null ? [] : [known])].join('\n')}\n`);
     const brief = join(judgeDir, 'brief.md');
     writeFileSync(brief, template.replace(/\{\{(\w+)\}\}/g, (match, name: string) => values[name] ?? match));
 

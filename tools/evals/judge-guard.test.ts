@@ -9,65 +9,92 @@ import { pathToFileURL } from 'node:url';
 
 import { muirTestEach } from '@muirjs/madrox-node-test';
 
-import { fileBindings, refusal, type Bindings } from './judge-guard.ts';
+import { fileBindings, parseCall, refusal, type Bindings } from './judge-guard.ts';
 
 const script = join(import.meta.dirname, 'judge-guard.ts');
+const noBindings: Bindings = { get: () => undefined, set: () => undefined };
 
-/** An eval root with two cases judged in round low, an earlier round's verdicts for c1, labels, a run folder and checkouts. */
+/**
+ * An eval root as `blind` leaves it: two cases judged in round low, each with the allowed.txt `blind` writes, an
+ * earlier judging's verdicts for c1, labels, a run folder and checkouts.
+ */
 function setup(t: TestContext) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'evals-guard-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const files = [
-    'low/judge/c1/brief.md',
-    'low/judge/c1/R01.md',
-    'low/judge/c2/brief.md',
-    'low/labels/c1.json',
-    'low/c1/thermos/opus/run-1/reports.md',
-    'default/judge/c1/verdicts.json',
-    'repos/c1/src/a.ts',
-    'repos/c2/x.ts',
-    'brief.md',
-  ];
+  const at = (path: string) => join(root, path);
+  const files: Record<string, string> = {
+    'low/judge/c1/brief.md': '',
+    'low/judge/c1/R01.md': '',
+    'low/judge/c1/allowed.txt': `${at('low/judge/c1')}\n${at('repos/c1')}\n${at('default/judge/c1/verdicts.json')}\n`,
+    'low/judge/c2/brief.md': '',
+    'low/judge/c2/allowed.txt': `${at('low/judge/c2')}\n${at('repos/c2')}\n`,
+    'low/judge/c3/brief.md': '',
+    'low/labels/c1.json': '',
+    'low/c1/thermos/opus/run-1/reports.md': '',
+    'default/judge/c1/verdicts.json': '',
+    'default/judge/c1/R01.md': '',
+    'repos/c1/src/a.ts': '',
+    'repos/c1x/a.ts': '',
+    'repos/c2/x.ts': '',
+    'brief.md': '',
+  };
 
-  for (const file of files) {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    writeFileSync(join(root, file), '');
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(dirname(at(file)), { recursive: true });
+    writeFileSync(at(file), content);
   }
 
   const bound = new Map<string, string>();
   const bindings: Bindings = { get: (agent) => bound.get(agent), set: (agent, dir) => void bound.set(agent, dir) };
-  const at = (path: string) => join(root, path);
   const call = (tool: string, toolInput: object, agent = 'agent-1', cwd: string = root) =>
     refusal({ agent_id: agent, tool_name: tool, tool_input: toolInput, cwd }, bindings);
   const bind = () => call('Read', { file_path: at('low/judge/c1/brief.md') });
+  const readOnly = (path: string, judge = 'low/judge/c1') => `eval-judge may read only the paths in ${at(`${judge}/allowed.txt`)}, not ${path}`;
 
-  return { root, at, bound, call, bind };
+  return { root, at, bound, call, bind, readOnly };
 }
 
-const readOnly = (key: string, path: string) => `eval-judge may read only judge/${key} folders and the checkout repos/${key}, not ${path}`;
 const briefFirst = (path: string) => `eval-judge: read your brief, judge/<case>/brief.md, before anything else, not ${path}`;
 
-describe('refusal', () => {
+describe('parseCall', () => {
   muirTestEach([[null], [{}], [{ agent_id: '' }], [{ agent_id: 3 }], [{ agent_id: '../a' }], [{ agent_id: 'a/..' }]])(
     'refuses a call with no usable agent id: %j',
     (input) => {
-      assert.equal(refusal(input, { get: () => undefined, set: () => undefined }), 'eval-judge: this call carries no agent id, so its case is unknown');
+      assert.equal(parseCall(input), 'eval-judge: this call carries no agent id, so its case is unknown');
     },
   );
 
-  it('names the tool when the call has no path it may use', (t) => {
-    const { call } = setup(t);
+  muirTestEach([
+    ['Read', {}, 'eval-judge: Read call names no path it may use'],
+    ['Write', { file_path: '' }, 'eval-judge: Write call names no path it may use'],
+    ['Glob', {}, 'eval-judge: Glob call names no path it may use'],
+    ['Bash', { command: 'ls' }, 'eval-judge: Bash call names no path it may use'],
+    [undefined, {}, 'eval-judge:  call names no path it may use'],
+  ])('refuses a %s call that names no path it may use', (tool, toolInput, reason) => {
+    assert.equal(parseCall({ agent_id: 'a-1', tool_name: tool, tool_input: toolInput }), reason);
+  });
 
-    assert.deepEqual(
-      [call('Read', {}), call('Write', { file_path: '' }), call('Glob', {}), call('Bash', { command: 'ls' }), refusal({ agent_id: 'a' }, { get: () => undefined, set: () => undefined })],
-      [
-        'eval-judge: Read call names no path it may use',
-        'eval-judge: Write call names no path it may use',
-        'eval-judge: Glob call names no path it may use',
-        'eval-judge: Bash call names no path it may use',
-        'eval-judge:  call names no path it may use',
-      ],
-    );
+  muirTestEach([
+    ['Read', { file_path: 'x/a.ts' }, resolve('/w', 'x/a.ts')],
+    ['Write', { file_path: '/v/verdicts.json' }, resolve('/v/verdicts.json')],
+    ['Grep', { pattern: 'x', path: 'src' }, resolve('/w', 'src')],
+    ['Grep', { pattern: 'x' }, resolve('/w')],
+    ['Glob', { pattern: 'src/R*.md' }, resolve('/w', 'src')],
+    ['Glob', { pattern: 'src/*' }, resolve('/w', 'src')],
+    ['Glob', { pattern: 'src/a.ts', path: 'p' }, resolve('/w', 'p', 'src/a.ts')],
+    ['Glob', { pattern: '../../labels/*', path: 'p/q' }, resolve('/w', 'labels')],
+  ])('reads the path of a %s call with %j', (tool, toolInput, path) => {
+    assert.deepEqual(parseCall({ agent_id: 'a-1', tool_name: tool, tool_input: toolInput, cwd: '/w' }), { agent: 'a-1', tool, path });
+  });
+
+  it('resolves against the process folder when the call names none', () => {
+    assert.deepEqual(parseCall({ agent_id: 'a-1', tool_name: 'Grep', tool_input: { pattern: 'x' } }), { agent: 'a-1', tool: 'Grep', path: process.cwd() });
+  });
+});
+
+describe('refusal', () => {
+  it('passes on the parse refusal', () => {
+    assert.equal(refusal(null, noBindings), 'eval-judge: this call carries no agent id, so its case is unknown');
   });
 
   it('binds the judge to the case of the first brief it reads', (t) => {
@@ -76,7 +103,7 @@ describe('refusal', () => {
     assert.deepEqual([bind(), [...bound]], [null, [['agent-1', at('low/judge/c1')]]]);
   });
 
-  it('refuses everything but a judge brief before the judge is bound', (t) => {
+  it('refuses everything but a judge brief with its allowed paths before the judge is bound', (t) => {
     const { at, bound, call } = setup(t);
 
     assert.deepEqual(
@@ -85,19 +112,21 @@ describe('refusal', () => {
         call('Read', { file_path: at('brief.md') }),
         call('Grep', { pattern: 'x', path: at('low/judge/c1/brief.md') }),
         call('Write', { file_path: at('low/judge/c1/verdicts.json') }),
+        call('Read', { file_path: at('low/judge/c3/brief.md') }),
       ],
       [
         briefFirst(at('low/judge/c1/R01.md')),
         briefFirst(at('brief.md')),
         briefFirst(at('low/judge/c1/brief.md')),
         briefFirst(at('low/judge/c1/verdicts.json')),
+        `eval-judge: ${at('low/judge/c3')} has no allowed.txt; run eval.ts blind again`,
       ],
     );
     assert.equal(bound.size, 0);
   });
 
-  it('lets a bound judge read its case and nothing else', (t) => {
-    const { at, root, call, bind } = setup(t);
+  it('lets a bound judge read the paths in its allowed.txt and nothing else', (t) => {
+    const { at, root, call, bind, readOnly } = setup(t);
     bind();
 
     assert.deepEqual(
@@ -106,38 +135,38 @@ describe('refusal', () => {
         call('Read', { file_path: at('default/judge/c1/verdicts.json') }),
         call('Read', { file_path: 'src/a.ts' }, 'agent-1', at('repos/c1')),
         call('Grep', { pattern: 'x', path: at('repos/c1') }),
-        call('Grep', { pattern: 'x' }, 'agent-1', at('low/judge/c1')),
         call('Glob', { pattern: `${at('low/judge/c1')}/R*.md` }),
-        call('Glob', { pattern: `${at('low/judge/c1')}/*` }),
-        call('Glob', { pattern: at('repos/c1') }),
-        call('Glob', { pattern: '**/*.md', path: at('low/judge/c1') }),
       ],
-      [null, null, null, null, null, null, null, null, null],
+      [null, null, null, null, null],
     );
     assert.deepEqual(
       [
         call('Read', { file_path: at('low/labels/c1.json') }),
         call('Read', { file_path: at('low/c1/thermos/opus/run-1/reports.md') }),
         call('Read', { file_path: at('low/judge/c2/brief.md') }),
-        call('Read', { file_path: at('repos/c2/x.ts') }),
+        call('Read', { file_path: at('default/judge/c1/R01.md') }),
+        call('Read', { file_path: at('repos/c1x/a.ts') }),
         call('Grep', { pattern: 'x', path: root }),
-        call('Grep', { pattern: 'x' }, 'agent-1', root),
-        call('Glob', { pattern: `${root}/**/*.json` }),
         call('Glob', { pattern: '../../labels/*', path: at('low/judge/c1') }),
-        call('Glob', { pattern: at('low/judge') }),
       ],
       [
-        readOnly('c1', at('low/labels/c1.json')),
-        readOnly('c1', at('low/c1/thermos/opus/run-1/reports.md')),
-        readOnly('c1', at('low/judge/c2/brief.md')),
-        readOnly('c1', at('repos/c2/x.ts')),
-        readOnly('c1', root),
-        readOnly('c1', root),
-        readOnly('c1', root),
-        readOnly('c1', at('low/labels')),
-        readOnly('c1', at('low/judge')),
+        readOnly(at('low/labels/c1.json')),
+        readOnly(at('low/c1/thermos/opus/run-1/reports.md')),
+        readOnly(at('low/judge/c2/brief.md')),
+        readOnly(at('default/judge/c1/R01.md')),
+        readOnly(at('repos/c1x/a.ts')),
+        readOnly(root),
+        readOnly(at('low/labels')),
       ],
     );
+  });
+
+  it('refuses every read once the allowed.txt of a bound judge is gone', (t) => {
+    const { at, call, bind, readOnly } = setup(t);
+    bind();
+    rmSync(at('low/judge/c1/allowed.txt'));
+
+    assert.equal(call('Read', { file_path: at('low/judge/c1/R01.md') }), readOnly(at('low/judge/c1/R01.md')));
   });
 
   it('lets a bound judge write only its own verdicts', (t) => {
@@ -162,7 +191,7 @@ describe('refusal', () => {
   });
 
   it('follows links, so a link in the checkout cannot lead to the labels and a linked root still finds the verdicts', (t) => {
-    const { at, root, call, bind } = setup(t);
+    const { at, root, call, bind, readOnly } = setup(t);
     symlinkSync(at('low/labels'), at('repos/c1/labels'), 'junction');
     const linkedRoot = `${root}-link`;
     symlinkSync(root, linkedRoot, 'junction');
@@ -171,28 +200,17 @@ describe('refusal', () => {
 
     assert.deepEqual(
       [call('Read', { file_path: at('repos/c1/labels/c1.json') }), call('Write', { file_path: join(linkedRoot, 'low/judge/c1/verdicts.json') })],
-      [readOnly('c1', at('low/labels/c1.json')), null],
+      [readOnly(at('low/labels/c1.json')), null],
     );
   });
 
   it('keeps each judge to its own case', (t) => {
-    const { at, call, bind } = setup(t);
+    const { at, call, bind, readOnly } = setup(t);
     bind();
 
     assert.deepEqual(
       [call('Read', { file_path: at('low/judge/c2/brief.md') }, 'agent-2'), call('Read', { file_path: at('low/judge/c1/R01.md') }, 'agent-2')],
-      [null, readOnly('c2', at('low/judge/c1/R01.md'))],
-    );
-  });
-
-  it('reads a relative path against the process folder when the call names no folder', (t) => {
-    const { bind } = setup(t);
-    bind();
-    const full = realpathSync.native(process.cwd());
-
-    assert.equal(
-      refusal({ agent_id: 'agent-9', tool_name: 'Grep', tool_input: { pattern: 'x' } }, { get: () => join(full, 'judge', 'c1'), set: () => undefined }),
-      readOnly('c1', full),
+      [null, readOnly(at('low/judge/c1/R01.md'), 'low/judge/c2')],
     );
   });
 });
@@ -213,7 +231,7 @@ describe('command line', () => {
   const run = (input: string, file = script) => spawnSync(process.execPath, [file], { input, encoding: 'utf8', windowsHide: true });
 
   it('binds on the brief, exits 0 on an allowed call and 2 with the reason on a refused one', (t) => {
-    const { at } = setup(t);
+    const { at, readOnly } = setup(t);
     const agent = `test-${randomUUID()}`;
     t.after(() => rmSync(join(tmpdir(), 'thermos-eval-judges', agent), { force: true }));
     const input = (tool: string, toolInput: object) => JSON.stringify({ agent_id: agent, tool_name: tool, tool_input: toolInput, cwd: at('') });
@@ -223,7 +241,7 @@ describe('command line', () => {
 
     assert.deepEqual(
       [brief.status, brief.stderr, refused.status, refused.stderr, garbled.status],
-      [0, '', 2, `${readOnly('c1', at('low/labels/c1.json'))}\n`, 2],
+      [0, '', 2, `${readOnly(at('low/labels/c1.json'))}\n`, 2],
     );
   });
 

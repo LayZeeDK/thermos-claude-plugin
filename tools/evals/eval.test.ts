@@ -373,7 +373,14 @@ describe('blind and score', { concurrency: true }, () => {
     assert.equal(labelsPath(ctx, 'default', 'c1'), join(ctx.root, 'default', 'labels', 'c1.json'));
     const mapping = (key: string): Record<string, string> => JSON.parse(readFileSync(labelsPath(ctx, 'default', key), 'utf8'));
     assert.deepEqual(Object.values(mapping('c1')).sort(), planRuns([ctx.cases[0]!], 'default', ctx.rounds).filter((run) => run.k === 1).map((run) => run.id).sort());
-    assert.deepEqual(readdirSync(join(judge, 'c1')).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'brief.md', 'diff.patch', 'log.txt']);
+    assert.deepEqual(readdirSync(join(judge, 'c1')).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'allowed.txt', 'brief.md', 'diff.patch', 'log.txt']);
+    assert.deepEqual(
+      [readFileSync(join(judge, 'c1', 'allowed.txt'), 'utf8'), readFileSync(join(judge, 'c2', 'allowed.txt'), 'utf8')],
+      [
+        `${join(judge, 'c1')}\n${join(ctx.root, 'repos', 'c1')}\n${join(known, 'group', 'judge', 'c1', 'verdicts.json')}\n`,
+        `${join(judge, 'c2')}\n${join(ctx.root, 'repos', 'c2')}\n`,
+      ],
+    );
     assert.equal(readFileSync(join(judge, 'c1', 'diff.patch'), 'utf8'), `diff of ${join(ctx.root, 'repos', 'c1')} from ${base}\n`);
     assert.equal(readFileSync(join(judge, 'c1', 'log.txt'), 'utf8'), `log of ${join(ctx.root, 'repos', 'c1')} from ${base}\n`);
     assert.equal(readFileSync(join(judge, 'c1', 'R01.md'), 'utf8'), `report of ${mapping('c1')['R01']} by the review`.replace(/thermos-claude|thermos/g, 'the review'));
@@ -400,7 +407,7 @@ describe('blind and score', { concurrency: true }, () => {
     assert.deepEqual(blind(ctx, 'default', join(ctx.root, 'missing')), [join(ctx.root, 'default', 'judge', 'c1', 'brief.md')]);
 
     assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge')), ['c1']);
-    assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge', 'c1')).length, 7);
+    assert.deepEqual(readdirSync(join(ctx.root, 'default', 'judge', 'c1')).length, 8);
     assert.equal(readFileSync(join(ctx.root, 'default', 'judge', 'c1', 'brief.md'), 'utf8').includes('other review runs: none.'), true);
   });
 
@@ -482,6 +489,7 @@ describe('blind and score', { concurrency: true }, () => {
       'R03.md',
       'R04.md',
       'R09.md.bak',
+      'allowed.txt',
       'brief.md',
       'diff.patch',
       'log.txt',

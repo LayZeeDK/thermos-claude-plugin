@@ -1,16 +1,24 @@
 // PreToolUse hook of the eval-judge agent, on Read, Grep, Glob and Write. A judge is bound to the case of the first
-// brief it reads. From then on it may read only that case's judge folders (its own, and the same case's in an earlier
-// round) and the case's checkout, and write only its own verdicts.json, so text in the reviews or the checkout cannot
-// have it read the labels or the arms' run folders, or change the harness, the labels or another case's verdicts.
+// brief it reads. From then on it may read only the paths `blind` listed in that case's allowed.txt (its judge folder,
+// the checkout, and an earlier judging's verdicts) and write only its own verdicts.json, so text in the reviews or the
+// checkout cannot have it read the labels or the arms' run folders, or change the harness or another case's verdicts.
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Each judge's bound judge folder, by the agent id Claude Code gives its tool calls. */
 export interface Bindings {
   get(agent: string): string | undefined;
   set(agent: string, judgeDir: string): void;
+}
+
+/** One tool call of a judge, as the hook input gives it. */
+export interface Call {
+  readonly agent: string;
+  readonly tool: string;
+  /** The file the call reads or writes, or the folder it searches, resolved against the call's folder. */
+  readonly path: string;
 }
 
 function field(value: unknown, name: string): unknown {
@@ -21,7 +29,51 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
-/** The path with its links resolved as far as it exists, so a link cannot lead a read out of the allowed folders. */
+/** The folder a Glob pattern starts from: the pattern up to its first wildcard, cut back to a whole folder name. */
+function globBase(pattern: string): string {
+  const wildcard = pattern.search(/[*?[{]/);
+
+  return wildcard === -1 ? pattern : dirname(`${pattern.slice(0, wildcard)}x`);
+}
+
+/** The parts of the path the call touches, to resolve against the call's folder, or undefined when it names none. */
+function target(tool: string, toolInput: unknown): string[] | undefined {
+  if (tool === 'Read' || tool === 'Write') {
+    const file = text(field(toolInput, 'file_path'));
+
+    return file === undefined ? undefined : [file];
+  }
+
+  const path = text(field(toolInput, 'path')) ?? '.';
+
+  if (tool === 'Grep') {
+    return [path];
+  }
+
+  const pattern = text(field(toolInput, 'pattern'));
+
+  return tool === 'Glob' && pattern !== undefined ? [path, globBase(pattern)] : undefined;
+}
+
+/** The hook input as a call, or why it is refused when it carries no agent id or no path the guard can check. */
+export function parseCall(input: unknown): Call | string {
+  const agent = text(field(input, 'agent_id'));
+  const tool = text(field(input, 'tool_name')) ?? '';
+
+  if (agent === undefined || !/^[\w-]+$/.test(agent)) {
+    return 'eval-judge: this call carries no agent id, so its case is unknown';
+  }
+
+  const touched = target(tool, field(input, 'tool_input'));
+
+  if (touched === undefined) {
+    return `eval-judge: ${tool} call names no path it may use`;
+  }
+
+  return { agent, tool, path: resolve(text(field(input, 'cwd')) ?? process.cwd(), ...touched) };
+}
+
+/** The path with its links resolved as far as it exists, so a link cannot lead a read out of the allowed paths. */
 function canonical(path: string): string {
   try {
     return realpathSync.native(path);
@@ -34,85 +86,52 @@ function canonical(path: string): string {
   }
 }
 
-/** The folder a Glob pattern starts from: the pattern up to its first wildcard, cut back to a whole folder name. */
-function globBase(pattern: string): string {
-  const wildcard = pattern.search(/[*?[{]/);
-
-  return wildcard === -1 ? pattern : dirname(`${pattern.slice(0, wildcard)}x`);
-}
-
-/** Which path the call touches, or undefined when the input names none. */
-function target(tool: string, toolInput: unknown, cwd: string): string | undefined {
-  const path = text(field(toolInput, 'path'));
-
-  if (tool === 'Read' || tool === 'Write') {
-    const file = text(field(toolInput, 'file_path'));
-
-    return file === undefined ? undefined : resolve(cwd, file);
+function allowedPaths(judgeDir: string): string[] | undefined {
+  try {
+    return readFileSync(join(judgeDir, 'allowed.txt'), 'utf8').split('\n').filter(Boolean).map(canonical);
+  } catch {
+    return undefined;
   }
-
-  if (tool === 'Grep') {
-    return resolve(cwd, path ?? '.');
-  }
-
-  if (tool === 'Glob') {
-    const pattern = text(field(toolInput, 'pattern'));
-
-    return pattern === undefined ? undefined : resolve(cwd, path ?? '.', globBase(pattern));
-  }
-
-  return undefined;
-}
-
-/** True when the path lies in `<parent>/<key>` for a folder named `parent` anywhere along it. */
-function under(path: string, parent: string, key: string): boolean {
-  const segments = path.split(/[\\/]/);
-
-  return segments.some((segment, index) => segment === parent && segments[index + 1] === key);
 }
 
 /** Why the call is refused, or null when it may go ahead; binds the judge to its case on the read of its brief. */
 export function refusal(input: unknown, bindings: Bindings): string | null {
-  const agent = text(field(input, 'agent_id'));
-  const tool = text(field(input, 'tool_name')) ?? '';
-  const cwd = text(field(input, 'cwd')) ?? process.cwd();
+  const call = parseCall(input);
 
-  if (agent === undefined || !/^[\w-]+$/.test(agent)) {
-    return 'eval-judge: this call carries no agent id, so its case is unknown';
+  if (typeof call === 'string') {
+    return call;
   }
 
-  const touched = target(tool, field(input, 'tool_input'), cwd);
-
-  if (touched === undefined) {
-    return `eval-judge: ${tool} call names no path it may use`;
-  }
-
-  const full = canonical(touched);
-  const bound = bindings.get(agent);
+  const full = canonical(call.path);
+  const bound = bindings.get(call.agent);
 
   if (bound === undefined) {
-    if (tool === 'Read' && basename(full) === 'brief.md' && basename(dirname(dirname(full))) === 'judge') {
-      bindings.set(agent, dirname(full));
-
-      return null;
+    if (call.tool !== 'Read' || basename(full) !== 'brief.md' || basename(dirname(dirname(full))) !== 'judge') {
+      return `eval-judge: read your brief, judge/<case>/brief.md, before anything else, not ${full}`;
     }
 
-    return `eval-judge: read your brief, judge/<case>/brief.md, before anything else, not ${full}`;
+    if (allowedPaths(dirname(full)) === undefined) {
+      return `eval-judge: ${dirname(full)} has no allowed.txt; run eval.ts blind again`;
+    }
+
+    bindings.set(call.agent, dirname(full));
+
+    return null;
   }
 
-  if (tool === 'Write') {
+  if (call.tool === 'Write') {
     const own = join(bound, 'verdicts.json');
 
     return full === own ? null : `eval-judge may write only ${own}, not ${full}`;
   }
 
-  const key = basename(bound);
+  const allowed = allowedPaths(bound) ?? [];
 
-  if (under(full, 'judge', key) || under(full, 'repos', key)) {
+  if (allowed.some((path) => full === path || full.startsWith(`${path}${sep}`))) {
     return null;
   }
 
-  return `eval-judge may read only judge/${key} folders and the checkout repos/${key}, not ${full}`;
+  return `eval-judge may read only the paths in ${join(bound, 'allowed.txt')}, not ${full}`;
 }
 
 /** Bindings kept as one file per agent id under the system temporary folder, outside every path a judge may write. */
