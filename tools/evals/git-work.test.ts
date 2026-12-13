@@ -207,13 +207,13 @@ describe('prepareCheckout', { concurrency: true }, () => {
 
 describe('installEnv', () => {
   // prettier-ignore
-  const kept = ['APPDATA', 'ComSpec', 'HOME', 'LANG', 'LOCALAPPDATA', 'Path', 'PATHEXT', 'ProgramData', 'SystemDrive', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'USERPROFILE', 'windir', 'FNM_DIR', 'fnm_multishell_path'];
+  const kept = ['APPDATA', 'ComSpec', 'HOME', 'LANG', 'LOCALAPPDATA', 'Path', 'PATHEXT', 'ProgramData', 'SystemDrive', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'USERPROFILE', 'windir', 'FNM_DIR', 'fnm_multishell_path', 'HTTPS_PROXY', 'http_proxy', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'];
 
   muirTestEach(kept)('keeps %s', (name) => {
     assert.deepEqual(installEnv({ [name]: 'v' }), { [name]: 'v' });
   });
 
-  muirTestEach(['GH_TOKEN', 'ANTHROPIC_API_KEY', 'NPM_TOKEN', 'XFNM_DIR'])('drops %s', (name) => {
+  muirTestEach(['GH_TOKEN', 'ANTHROPIC_API_KEY', 'NPM_TOKEN', 'XFNM_DIR', 'npm_config__authToken'])('drops %s', (name) => {
     assert.deepEqual(installEnv({ [name]: 'v' }), {});
   });
 });

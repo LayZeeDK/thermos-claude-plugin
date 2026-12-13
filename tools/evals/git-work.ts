@@ -21,11 +21,16 @@ const installEnvNames = new Set([
   'appdata',
   'comspec',
   'home',
+  'http_proxy',
+  'https_proxy',
   'lang',
   'localappdata',
+  'no_proxy',
+  'node_extra_ca_certs',
   'path',
   'pathext',
   'programdata',
+  'ssl_cert_file',
   'systemdrive',
   'systemroot',
   'temp',
@@ -35,7 +40,10 @@ const installEnvNames = new Set([
   'windir',
 ]);
 
-/** The variables a case's install may see: those a shell, Node.js, fnm and a package manager need, and no tokens or keys. */
+/**
+ * The variables a case's install may see: those a shell, Node.js, fnm and a package manager need, including a proxy
+ * and extra CA certificates, and no tokens or keys.
+ */
 export function installEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(
     Object.entries(env).filter(([name]) => installEnvNames.has(name.toLowerCase()) || name.toUpperCase().startsWith('FNM_')),
