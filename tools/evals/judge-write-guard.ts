@@ -1,5 +1,6 @@
-// PreToolUse hook of the eval-judge agent: a judge may write only its case's verdicts.json, so text in the reviews or
-// the checkout cannot have it change the harness, the labels or another case's verdicts.
+// PreToolUse hook of the eval-judge agent: a judge may write only a file named verdicts.json in a folder under a
+// folder named judge, so text in the reviews or the checkout cannot have it change the harness, the labels or the
+// reports. It does not tell one case's verdicts from another's.
 import { readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
