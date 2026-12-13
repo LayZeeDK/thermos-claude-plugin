@@ -30,3 +30,10 @@ It installs next to `thermos` and does not need it.
 It runs like `/thermos`: it gathers the diff, launches `claude-thermo-nuclear-reviewer` and `claude-thermo-nuclear-code-quality-reviewer` in parallel in the background, and synthesizes their findings. `--effort` and `--model` reach both reviewers through the Agent tool's per-call `effort` and `model`, as in `/thermos`.
 
 Every skill and agent is generated from the `thermos` plugin's files by `tools/thermos-experimental-generator/`. The rubric skills are internal: each reviewer preloads its own through `skills:`, and neither appears in the `/` menu.
+
+### Measured against `/thermos`
+
+Measured with `tools/evals/` on reviews of merged pull requests, with an Opus judge per diff:
+
+- **Default effort** (7 diffs, 2 runs per arm and model, before the 0.1.0 override pass): both found about the same medium and higher issues, and `thermos-claude` had the higher weighted precision (Opus 89% against 83%, Sonnet 78% against 70%).
+- **`--effort low`** (3 diffs, 9 runs per arm and model, this release's instructions): `thermos-claude` reports fewer findings and misses more of them (weighted recall on Opus 56% against 72%, on Sonnet 61% against 74%). On Opus most of the gap comes from the fixed finding shape: without it, recall was 63% and precision fell from 93% to 81%. Use `/thermos` when you review at low effort.
