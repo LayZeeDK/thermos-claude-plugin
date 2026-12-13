@@ -11,6 +11,9 @@
 // the case's verdicts.json aside first, since the new report needs a new judge. Once a case is judged,
 // `rerun` refuses its labelled runs, `blind` keeps its labels and names the runs its judge has not seen or whose reports
 // are gone, and `score` refuses it if a judged report changed. To judge such a case again, move its verdicts.json aside.
+//
+// `blind` prints one brief path per case. Start one judge per brief with the Agent tool, `subagent_type: "eval-judge"`
+// (.claude/agents/eval-judge.md, which grants no shell), and the prompt "Follow the brief at <path>."
 import { spawn, type SpawnOptions } from 'node:child_process';
 import type { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -249,10 +252,15 @@ export async function runAll(ctx: Context, round: Round, only: RegExp, concurren
 }
 
 /** The run ids a judged case's verdicts label; undefined while the case is not judged. */
+/** A case's labels, kept outside the judge's folder so the judge can neither read which arm wrote a review nor edit them. */
+export function labelsPath(ctx: Context, round: Round, key: string): string {
+  return join(ctx.root, round, 'labels', `${key}.json`);
+}
+
 function judgedIds(ctx: Context, round: Round, entry: Case): string[] | undefined {
   const judgeDir = join(ctx.root, round, 'judge', entry.key);
 
-  return existsSync(join(judgeDir, 'verdicts.json')) ? Object.values(readLabels(join(judgeDir, 'mapping.json'))) : undefined;
+  return existsSync(join(judgeDir, 'verdicts.json')) ? Object.values(readLabels(labelsPath(ctx, round, entry.key))) : undefined;
 }
 
 /**
@@ -370,7 +378,8 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
       writeFileSync(join(judgeDir, `${label}.md`), judgedText(ctx, round, entry, id));
     }
 
-    writeFileSync(join(judgeDir, 'mapping.json'), `${JSON.stringify(Object.fromEntries(labels), null, 2)}\n`);
+    mkdirSync(join(ctx.root, round, 'labels'), { recursive: true });
+    writeFileSync(labelsPath(ctx, round, entry.key), `${JSON.stringify(Object.fromEntries(labels), null, 2)}\n`);
     const { diff, log } = ctx.record(checkoutDir(ctx, entry), entry.base);
     writeFileSync(join(judgeDir, 'diff.patch'), diff);
     writeFileSync(join(judgeDir, 'log.txt'), log);
@@ -415,11 +424,12 @@ export function score(ctx: Context, round: Round): { rows: Row[]; pooled: Pooled
       return [];
     }
 
-    const labels = readLabels(join(judgeDir, 'mapping.json'));
+    const labelsFile = labelsPath(ctx, round, entry.key);
+    const labels = readLabels(labelsFile);
 
-    // The judge can write to its folder; labels that blind would not give these runs mean mapping.json was edited.
+    // Catches a labels file edited by hand; it cannot catch one that drops a run along with its verdicts.
     if (JSON.stringify(labelRuns(Object.values(labels))) !== JSON.stringify(Object.entries(labels))) {
-      throw new Error(`${judgeDir}: mapping.json does not hold the labels blind gives these runs`);
+      throw new Error(`${labelsFile}: does not hold the labels blind gives these runs`);
     }
 
     const changed = Object.entries(labels).filter(
