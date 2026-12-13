@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 
 import { muirTestEach } from '@muirjs/madrox-node-test';
 
-import { ARMS, isLimitStop, parseCases, planRuns, prompt, scope, type Case } from './matrix.ts';
+import { ARMS, ROUNDS, change, isLimitStop, parseCases, planRuns, prompt, scope, type Case } from './matrix.ts';
 
 const SHA_A = 'a'.repeat(40);
 const SHA_B = 'b'.repeat(40);
@@ -41,8 +41,8 @@ describe('parseCases', () => {
   it('reads the committed cases', () => {
     const cases = parseCases(readFileSync(join(import.meta.dirname, 'cases.json'), 'utf8'));
 
-    assert.equal(planRuns(cases, 'default').length, 56);
-    assert.equal(planRuns(cases, 'low').length, 36);
+    assert.equal(planRuns(cases, 'default', ROUNDS).length, 56);
+    assert.equal(planRuns(cases, 'low', ROUNDS).length, 36);
   });
 
   muirTestEach([
@@ -79,7 +79,7 @@ describe('parseCases', () => {
 
 describe('planRuns', () => {
   it('crosses each case in the round with every arm, model and run number', () => {
-    const runs = planRuns([aCase(), aCase({ key: 'x2', rounds: ['low'] })], 'default');
+    const runs = planRuns([aCase(), aCase({ key: 'x2', rounds: ['low'] })], 'default', ROUNDS);
 
     assert.deepEqual(
       runs.map((run) => run.id),
@@ -105,7 +105,7 @@ describe('planRuns', () => {
   });
 
   it('runs the low round three times per cell at low effort', () => {
-    const runs = planRuns([aCase(), aCase({ key: 'x2', rounds: ['default'] })], 'low');
+    const runs = planRuns([aCase(), aCase({ key: 'x2', rounds: ['default'] })], 'low', ROUNDS);
 
     assert.equal(runs.length, 12);
     assert.ok(runs.every((run) => run.effort === 'low' && run.id.startsWith('x1/')));
@@ -118,7 +118,7 @@ describe('planRuns', () => {
 
 describe('prompt', () => {
   it('names the change, the diff command and the model, with no effort in the default round', () => {
-    const [run] = planRuns([aCase()], 'default');
+    const [run] = planRuns([aCase()], 'default', ROUNDS);
 
     assert.ok(run);
     assert.equal(
@@ -128,10 +128,16 @@ describe('prompt', () => {
   });
 
   it('passes the effort in the low round and the arm command', () => {
-    const run = planRuns([aCase()], 'low').find((candidate) => candidate.arm === ARMS[1] && candidate.model === 'sonnet');
+    const run = planRuns([aCase()], 'low', ROUNDS).find((candidate) => candidate.arm === ARMS[1] && candidate.model === 'sonnet');
 
     assert.ok(run);
     assert.equal(prompt(run), `/thermos-experimental:thermos-claude ${scope(aCase())} --model sonnet --effort low\n`);
+  });
+});
+
+describe('change', () => {
+  it('names the change, its repository, base and head, without the checkout or diff instructions', () => {
+    assert.equal(change(aCase()), 'PR #7 of org/repo (base aaaaaaaaaa, head bbbbbbbbbb)');
   });
 });
 

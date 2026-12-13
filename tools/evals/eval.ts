@@ -28,11 +28,11 @@ import {
   ARMS,
   ROUND_NAMES,
   ROUNDS,
+  change,
   isLimitStop,
   parseCases,
   planRuns,
   prompt,
-  scope,
   type Arm,
   type Case,
   type Round,
@@ -251,12 +251,15 @@ export async function runAll(ctx: Context, round: Round, only: RegExp, concurren
   return outcomes;
 }
 
-/** The run ids a judged case's verdicts label; undefined while the case is not judged. */
-/** A case's labels, kept outside the judge's folder so the judge can neither read which arm wrote a review nor edit them. */
+/**
+ * A case's labels, kept outside the judge's folder: the judge cannot write them (its Write hook), and its brief tells
+ * it to read only its own folder and the checkout.
+ */
 export function labelsPath(ctx: Context, round: Round, key: string): string {
   return join(ctx.root, round, 'labels', `${key}.json`);
 }
 
+/** The run ids a judged case's verdicts label; undefined while the case is not judged. */
 function judgedIds(ctx: Context, round: Round, entry: Case): string[] | undefined {
   const judgeDir = join(ctx.root, round, 'judge', entry.key);
 
@@ -386,7 +389,7 @@ export function blind(ctx: Context, round: Round, knownRoot: string): string[] {
     const known = knownVerdicts(knownRoot, entry.key);
     const values: Record<string, string> = {
       INPUT_DIR: judgeDir,
-      SCOPE: `${scope(entry).split(', checked out here as HEAD')[0]}.`,
+      SCOPE: `${change(entry)}.`,
       CHECKOUT: checkoutDir(ctx, entry),
       OUTPUT: join(judgeDir, 'verdicts.json'),
       DIFF: entry.key,

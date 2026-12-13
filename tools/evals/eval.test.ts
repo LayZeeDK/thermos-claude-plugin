@@ -11,7 +11,7 @@ import { muirTestFor } from '@muirjs/madrox-node-test';
 
 import { armShas, blind, labelsPath, liveContext, main, readSession, runAll, runDir, score, setAside, status, writeReports, type Context } from './eval.ts';
 import { changes, git, resetCheckout } from './git-work.ts';
-import { ROUNDS, parseCases, planRuns, type Case } from './matrix.ts';
+import { parseCases, planRuns, type Case } from './matrix.ts';
 
 // The fixtures run git without the user's global config, whose hooks start a shell on every commit and checkout.
 const gitConfig = join(mkdtempSync(join(tmpdir(), 'evals-gitconfig-')), 'config');
@@ -352,7 +352,7 @@ describe('blind and score', { concurrency: true }, () => {
     await runAll(env.ctx, 'default', /run-1$/, 2);
     mkdirSync(env.ctx.projectsRoot, { recursive: true });
 
-    for (const run of planRuns(env.ctx.cases, 'default').filter((candidate) => candidate.k === 1)) {
+    for (const run of planRuns(env.ctx.cases, 'default', env.ctx.rounds).filter((candidate) => candidate.k === 1)) {
       writeFileSync(join(runDir(env.ctx, 'default', run), 'reports.md'), `report of ${run.id} by thermos-claude`);
     }
 
@@ -372,7 +372,7 @@ describe('blind and score', { concurrency: true }, () => {
     assert.deepEqual(lines, [join(judge, 'c1', 'brief.md'), join(judge, 'c2', 'brief.md')]);
     assert.equal(labelsPath(ctx, 'default', 'c1'), join(ctx.root, 'default', 'labels', 'c1.json'));
     const mapping = (key: string): Record<string, string> => JSON.parse(readFileSync(labelsPath(ctx, 'default', key), 'utf8'));
-    assert.deepEqual(Object.values(mapping('c1')).sort(), planRuns([ctx.cases[0]!], 'default').filter((run) => run.k === 1).map((run) => run.id).sort());
+    assert.deepEqual(Object.values(mapping('c1')).sort(), planRuns([ctx.cases[0]!], 'default', ctx.rounds).filter((run) => run.k === 1).map((run) => run.id).sort());
     assert.deepEqual(readdirSync(join(judge, 'c1')).sort(), ['R01.md', 'R02.md', 'R03.md', 'R04.md', 'brief.md', 'diff.patch', 'log.txt']);
     assert.equal(readFileSync(join(judge, 'c1', 'diff.patch'), 'utf8'), `diff of ${join(ctx.root, 'repos', 'c1')} from ${base}\n`);
     assert.equal(readFileSync(join(judge, 'c1', 'log.txt'), 'utf8'), `log of ${join(ctx.root, 'repos', 'c1')} from ${base}\n`);

@@ -37,12 +37,12 @@ export const ARMS: readonly Arm[] = [
   },
 ];
 
+export type Rounds = Readonly<Record<Round, { readonly effort: string | null; readonly runsPerCell: number }>>;
+
 /**
  * Lars, 2026-12-12: default effort for the main round; the low round is a harm check. Lars, 2026-12-13, "1-2: OK": the
  * low round gets two more runs per cell, after its first run showed lower recall for thermos-claude on both models.
  */
-export type Rounds = Readonly<Record<Round, { readonly effort: string | null; readonly runsPerCell: number }>>;
-
 export const ROUNDS: Rounds = {
   default: { effort: null, runsPerCell: 2 },
   low: { effort: 'low', runsPerCell: 3 },
@@ -129,7 +129,7 @@ export function parseCases(json: string): Case[] {
 }
 
 /** Every run of a round: each case in the round, times each arm, model and run number. */
-export function planRuns(cases: readonly Case[], round: Round, rounds: Rounds = ROUNDS): Run[] {
+export function planRuns(cases: readonly Case[], round: Round, rounds: Rounds): Run[] {
   const { effort, runsPerCell } = rounds[round];
 
   return cases
@@ -150,12 +150,14 @@ export function planRuns(cases: readonly Case[], round: Round, rounds: Rounds = 
     );
 }
 
+/** What the case changes, as the judge reads it: the change, its repository, base and head. */
+export function change(entry: Case): string {
+  return `${entry.change} of ${entry.repo} (base ${entry.base.slice(0, 10)}, head ${entry.head.slice(0, 10)})`;
+}
+
 /** The scope sentence both arms receive, so the arms differ only in the command. */
 export function scope(entry: Case): string {
-  return (
-    `${entry.change} of ${entry.repo} (base ${entry.base.slice(0, 10)}, head ${entry.head.slice(0, 10)}), ` +
-    `checked out here as HEAD; diff it with \`git diff ${entry.base}..HEAD\`.`
-  );
+  return `${change(entry)}, checked out here as HEAD; diff it with \`git diff ${entry.base}..HEAD\`.`;
 }
 
 export function prompt(run: Run): string {
