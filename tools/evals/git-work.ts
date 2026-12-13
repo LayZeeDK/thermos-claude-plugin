@@ -82,21 +82,18 @@ export function changeRecord(checkout: string, base: string): { diff: string; lo
   return { diff: `${git(checkout, ['diff', `${base}..HEAD`])}\n`, log: `${git(checkout, ['log', `${base}..HEAD`])}\n` };
 }
 
-/** Where a checkout records the ignored files its install left, inside `.git` so no clean or reset touches it. */
+/** Where a checkout records the ignored paths its install left, inside `.git` so no clean or reset touches it. */
 function ignoredRecord(checkout: string): string {
-  return join(checkout, '.git', 'eval-ignored.json');
+  return join(checkout, '.git', 'eval-ignored');
 }
 
-/** The ignored files and folders `git clean -X` would remove, one entry per top ignored path. */
-function ignoredNow(checkout: string): string[] {
-  return git(checkout, ['-c', 'core.quotePath=false', 'clean', '-ndX'])
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => line.replace(/^Would remove /, ''));
+/** The ignored paths in the checkout, NUL-separated as git prints them unquoted; a wholly ignored folder is one entry. */
+function ignoredNow(checkout: string): string {
+  return gitBytes(checkout, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory']).toString('utf8');
 }
 
 function recordIgnored(checkout: string): void {
-  writeFileSync(ignoredRecord(checkout), `${JSON.stringify(ignoredNow(checkout))}\n`);
+  writeFileSync(ignoredRecord(checkout), ignoredNow(checkout));
 }
 
 /**
@@ -104,18 +101,17 @@ function recordIgnored(checkout: string): void {
  * already made (such as node_modules) does not show; list files instead of folders if a case's runs write there.
  */
 function addedIgnored(checkout: string): string[] {
-  const recorded: unknown = JSON.parse(readFileSync(ignoredRecord(checkout), 'utf8'));
+  const known = new Set(readFileSync(ignoredRecord(checkout), 'utf8').split('\0'));
 
-  if (!Array.isArray(recorded) || !recorded.every((entry) => typeof entry === 'string')) {
-    throw new Error(`${ignoredRecord(checkout)} is not a list of paths`);
-  }
-
-  const known = new Set(recorded);
-
-  return ignoredNow(checkout).filter((entry) => !known.has(entry));
+  return ignoredNow(checkout)
+    .split('\0')
+    .filter((entry) => entry !== '' && !known.has(entry));
 }
 
-/** Lists what a run changed in the checkout, ignored paths it added included as `!! <path>`; empty when clean. */
+/**
+ * Lists what a run changed in the checkout, the ignored paths it added included as `!! <path>`; empty when clean.
+ * Needs the record of ignored paths that prepareCheckout writes.
+ */
 export function changes(checkout: string): string {
   return [git(checkout, ['status', '--porcelain']), ...addedIgnored(checkout).map((entry) => `!! ${entry}`)]
     .filter(Boolean)
@@ -129,10 +125,9 @@ export function changes(checkout: string): string {
 export function resetCheckout(checkout: string): void {
   git(checkout, ['reset', '--hard', '--quiet', 'HEAD']);
   git(checkout, ['clean', '-fdq']);
-  const added = addedIgnored(checkout);
-
-  if (added.length > 0) {
-    git(checkout, ['clean', '-fdXq', '--', ...added]);
+  // Each path is removed as written, so a name holding a wildcard cannot widen to files the install left.
+  for (const added of addedIgnored(checkout)) {
+    rmSync(join(checkout, added), { recursive: true, force: true });
   }
 }
 
@@ -148,7 +143,8 @@ export function prepareCheckout(entry: Case, dest: string, remote: string): void
       throw new Error(`${dest} is at ${head}, not ${entry.head}`);
     }
 
-    // A checkout prepared before the record existed takes its ignored files as they are now, before its next run.
+    // shortcut: a checkout prepared before the record existed takes its ignored paths as they are now, so ignored
+    // files an earlier run left stay; prepare such a checkout again if its runs wrote ignored files.
     if (!existsSync(ignoredRecord(dest))) {
       recordIgnored(dest);
     }

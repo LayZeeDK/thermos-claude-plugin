@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { muirTestEach, muirTestFor } from '@muirjs/madrox-node-test';
+import { muirTestEach } from '@muirjs/madrox-node-test';
 
 import { changeRecord, changes, git, githubRemote, installEnv, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
 import type { Case } from './matrix.ts';
@@ -263,19 +263,22 @@ describe('resetCheckout', () => {
     const dest = join(root, 'checkout');
     prepareCheckout(entry, dest, remote);
     mkdirSync(join(dest, 'ignored'));
-    rmSync(join(dest, '.git', 'eval-ignored.json'));
+    rmSync(join(dest, '.git', 'eval-ignored'));
 
     prepareCheckout(entry, dest, remote);
 
-    assert.deepEqual([readFileSync(join(dest, '.git', 'eval-ignored.json'), 'utf8'), changes(dest)], ['["ignored/"]\n', '']);
+    assert.deepEqual([readFileSync(join(dest, '.git', 'eval-ignored'), 'utf8'), changes(dest)], ['ignored/\0', '']);
   });
 
-  muirTestFor(['{}', '[1]'])('refuses a record that is not a list of paths: %s', (record, t) => {
+  it('removes an added path whose name holds a wildcard without touching the files it would match', (t) => {
     const { root, entry, remote } = setup(t);
     const dest = join(root, 'checkout');
-    prepareCheckout(entry, dest, remote);
-    writeFileSync(join(dest, '.git', 'eval-ignored.json'), record);
+    prepareCheckout({ ...entry, install: 'echo *.log > .git/info/exclude && echo a > a.log' }, dest, remote);
+    writeFileSync(join(dest, '[ab].log'), 'run');
+    assert.equal(changes(dest), '!! [ab].log');
 
-    assert.throws(() => changes(dest), { message: `${join(dest, '.git', 'eval-ignored.json')} is not a list of paths` });
+    resetCheckout(dest);
+
+    assert.deepEqual([existsSync(join(dest, '[ab].log')), existsSync(join(dest, 'a.log')), changes(dest)], [false, true, '']);
   });
 });
