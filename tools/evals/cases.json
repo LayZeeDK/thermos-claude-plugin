@@ -64,7 +64,7 @@
     "base": "43730d7748082bbfea31faca05861f3c1d990795",
     "head": "9496a98aa3fd77f23a742a3a91b0eb6e51d088d6",
     "commits": 1,
-    "install": "npx -y corepack yarn install --immutable",
+    "install": "npx -y corepack@0.37.0 yarn install --immutable",
     "rounds": ["default"]
   },
   {
@@ -74,7 +74,7 @@
     "base": "6deb97d5bcdb662feb72748de6a73e87b0d265ae",
     "head": "20c639e52a3e9f4cea5fd98918e456c797891903",
     "commits": 1,
-    "install": "npx -y corepack pnpm install --frozen-lockfile",
+    "install": "npx -y corepack@0.37.0 pnpm install --frozen-lockfile",
     "rounds": ["default", "low"]
   },
   {

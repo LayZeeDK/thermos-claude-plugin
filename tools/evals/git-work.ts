@@ -17,6 +17,31 @@ export function githubRemote(repo: string): string {
   return `https://github.com/${repo}.git`;
 }
 
+const installEnvNames = new Set([
+  'appdata',
+  'comspec',
+  'home',
+  'lang',
+  'localappdata',
+  'path',
+  'pathext',
+  'programdata',
+  'systemdrive',
+  'systemroot',
+  'temp',
+  'tmp',
+  'tmpdir',
+  'userprofile',
+  'windir',
+]);
+
+/** The variables a case's install may see: those a shell, Node.js, fnm and a package manager need, and no tokens or keys. */
+export function installEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => installEnvNames.has(name.toLowerCase()) || name.toUpperCase().startsWith('FNM_')),
+  );
+}
+
 /**
  * Writes the files under `dir` at commit `sha` of `repo` into `dest`, so the arm runs that commit whatever the working
  * tree holds. A finished folder is kept; a half-written one never becomes `dest`, since it is staged beside it first.
@@ -80,7 +105,13 @@ export function prepareCheckout(entry: Case, dest: string, remote: string): void
 
   if (entry.install !== undefined) {
     // Stryker disable next-line BooleanLiteral: a child that is not detached shares the parent's console, so there is no window to hide.
-    const result = spawnSync(entry.install, { cwd: partial, shell: true, stdio: 'inherit', windowsHide: true });
+    const result = spawnSync(entry.install, {
+      cwd: partial,
+      env: installEnv(process.env),
+      shell: true,
+      stdio: 'inherit',
+      windowsHide: true,
+    });
 
     if (result.status !== 0) {
       throw new Error(`${entry.key}: "${entry.install}" exited with ${result.status}`);

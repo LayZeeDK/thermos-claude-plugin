@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { changes, git, githubRemote, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
+import { muirTestEach } from '@muirjs/madrox-node-test';
+
+import { changes, git, githubRemote, installEnv, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
 import type { Case } from './matrix.ts';
 
 // The fixtures run git without the user's global config, whose hooks start a shell on every commit and checkout.
@@ -148,6 +150,21 @@ describe('prepareCheckout', { concurrency: true }, () => {
     assert.equal(changes(dest), '');
   });
 
+  it('runs the install without the variables it has no need for', (t) => {
+    const { root, entry, remote } = setup(t);
+    const dest = join(root, 'checkout');
+    process.env['EVAL_TEST_TOKEN'] = 'secret';
+    t.after(() => delete process.env['EVAL_TEST_TOKEN']);
+
+    prepareCheckout(
+      { ...entry, install: `node -e "require('fs').writeFileSync('.git/token.txt', String(process.env.EVAL_TEST_TOKEN))"` },
+      dest,
+      remote,
+    );
+
+    assert.equal(readFileSync(join(dest, '.git', 'token.txt'), 'utf8'), 'undefined');
+  });
+
   it('fails when the install leaves files that git does not ignore, leaving no checkout', (t) => {
     const { root, entry, remote } = setup(t);
     const dest = join(root, 'checkout');
@@ -185,6 +202,19 @@ describe('prepareCheckout', { concurrency: true }, () => {
     assert.equal(existsSync(join(dest, 'marker')), true);
     git(dest, ['-c', 'advice.detachedHead=false', 'checkout', '--quiet', base]);
     assert.throws(() => prepareCheckout(entry, dest, remote), { message: `${dest} is at ${base}, not ${entry.head}` });
+  });
+});
+
+describe('installEnv', () => {
+  // prettier-ignore
+  const kept = ['APPDATA', 'ComSpec', 'HOME', 'LANG', 'LOCALAPPDATA', 'Path', 'PATHEXT', 'ProgramData', 'SystemDrive', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'USERPROFILE', 'windir', 'FNM_DIR', 'fnm_multishell_path'];
+
+  muirTestEach(kept)('keeps %s', (name) => {
+    assert.deepEqual(installEnv({ [name]: 'v' }), { [name]: 'v' });
+  });
+
+  muirTestEach(['GH_TOKEN', 'ANTHROPIC_API_KEY', 'NPM_TOKEN', 'XFNM_DIR'])('drops %s', (name) => {
+    assert.deepEqual(installEnv({ [name]: 'v' }), {});
   });
 });
 
