@@ -33,7 +33,7 @@ Every skill and agent is generated from the `thermos` plugin's files by `tools/t
 
 ### Measured against `/thermos`
 
-Measured with `tools/evals/` on reviews of merged pull requests, with an Opus judge per diff:
+Measured with `tools/evals/` on reviews of merged pull requests, with an Opus judge per diff. Compare the arms within one model: the judge is itself Opus, so Opus and Sonnet numbers may not compare fairly.
 
 - **Default effort** (7 diffs, 2 runs per arm and model, before the 0.1.0 override pass): both found about the same medium and higher issues, and `thermos-claude` had the higher weighted precision (Opus 89% against 83%, Sonnet 78% against 70%).
 - **`--effort low`** (3 diffs, 9 runs per arm and model, this release's instructions): `thermos-claude` reports fewer findings and misses more of them (weighted recall on Opus 56% against 72%, on Sonnet 61% against 74%). On Opus most of the gap comes from the fixed finding shape: without it, recall was 63% and precision fell from 93% to 81%. Use `/thermos` when you review at low effort.
