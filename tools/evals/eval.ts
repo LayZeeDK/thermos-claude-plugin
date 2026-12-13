@@ -1,5 +1,5 @@
 // Runs /thermos and /thermos-experimental:thermos-claude over the judged diffs in slim `claude -p` sessions, then
-// blinds the reviewer reports for a judge and scores the verdicts. Design: plans/thermos-experimental-claude-eval.plan.md.
+// blinds the reviewer reports for a judge and scores the verdicts.
 //
 //   node tools/evals/eval.ts <prepare|status|run|rerun|reports|blind|score> <default|low> [--only <regex>] [--concurrency <n>]
 //
