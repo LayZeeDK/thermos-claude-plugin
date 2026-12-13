@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { muirTestEach } from '@muirjs/madrox-node-test';
+import { muirTestEach, muirTestFor } from '@muirjs/madrox-node-test';
 
 import { changeRecord, changes, git, githubRemote, installEnv, prepareCheckout, resetCheckout, stageArm } from './git-work.ts';
 import type { Case } from './matrix.ts';
@@ -239,21 +239,43 @@ describe('githubRemote', () => {
 });
 
 describe('resetCheckout', () => {
-  it('reverts edits and removes untracked files, keeping ignored ones', (t) => {
+  it('reverts edits and removes untracked files and the ignored files a run added, keeping those the install left', (t) => {
     const { root, entry, remote } = setup(t);
     const dest = join(root, 'checkout');
-    prepareCheckout(entry, dest, remote);
+    prepareCheckout({ ...entry, install: 'mkdir ignored && echo d > ignored/dep.js' }, dest, remote);
     writeFileSync(join(dest, 'other.txt'), 'edited\n');
     mkdirSync(join(dest, 'scratch'));
     writeFileSync(join(dest, 'scratch', 'notes.md'), 'n');
-    mkdirSync(join(dest, 'ignored'));
-    writeFileSync(join(dest, 'ignored', 'dep.js'), 'd');
-    assert.equal(changes(dest), 'M other.txt\n?? scratch/');
+    writeFileSync(join(dest, 'built.log'), 'b');
+    writeFileSync(join(dest, '.git', 'info', 'exclude'), '*.log\n');
+    assert.equal(changes(dest), 'M other.txt\n?? scratch/\n!! built.log');
 
     resetCheckout(dest);
 
-    assert.equal(changes(dest), '');
-    assert.equal(readFileSync(join(dest, 'other.txt'), 'utf8'), 'x\n');
-    assert.equal(existsSync(join(dest, 'ignored', 'dep.js')), true);
+    assert.deepEqual(
+      [changes(dest), readFileSync(join(dest, 'other.txt'), 'utf8'), existsSync(join(dest, 'ignored', 'dep.js')), existsSync(join(dest, 'built.log'))],
+      ['', 'x\n', true, false],
+    );
+  });
+
+  it('records the ignored files of a checkout prepared before the record existed', (t) => {
+    const { root, entry, remote } = setup(t);
+    const dest = join(root, 'checkout');
+    prepareCheckout(entry, dest, remote);
+    mkdirSync(join(dest, 'ignored'));
+    rmSync(join(dest, '.git', 'eval-ignored.json'));
+
+    prepareCheckout(entry, dest, remote);
+
+    assert.deepEqual([readFileSync(join(dest, '.git', 'eval-ignored.json'), 'utf8'), changes(dest)], ['["ignored/"]\n', '']);
+  });
+
+  muirTestFor(['{}', '[1]'])('refuses a record that is not a list of paths: %s', (record, t) => {
+    const { root, entry, remote } = setup(t);
+    const dest = join(root, 'checkout');
+    prepareCheckout(entry, dest, remote);
+    writeFileSync(join(dest, '.git', 'eval-ignored.json'), record);
+
+    assert.throws(() => changes(dest), { message: `${join(dest, '.git', 'eval-ignored.json')} is not a list of paths` });
   });
 });

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import type { Case } from './matrix.ts';
@@ -82,15 +82,58 @@ export function changeRecord(checkout: string, base: string): { diff: string; lo
   return { diff: `${git(checkout, ['diff', `${base}..HEAD`])}\n`, log: `${git(checkout, ['log', `${base}..HEAD`])}\n` };
 }
 
-/** Lists what a run changed in the checkout; empty when the tree is clean. */
-export function changes(checkout: string): string {
-  return git(checkout, ['status', '--porcelain']);
+/** Where a checkout records the ignored files its install left, inside `.git` so no clean or reset touches it. */
+function ignoredRecord(checkout: string): string {
+  return join(checkout, '.git', 'eval-ignored.json');
 }
 
-/** Puts the checkout back at its head after a run: reverts tracked edits and deletes untracked files that are not ignored. */
+/** The ignored files and folders `git clean -X` would remove, one entry per top ignored path. */
+function ignoredNow(checkout: string): string[] {
+  return git(checkout, ['-c', 'core.quotePath=false', 'clean', '-ndX'])
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.replace(/^Would remove /, ''));
+}
+
+function recordIgnored(checkout: string): void {
+  writeFileSync(ignoredRecord(checkout), `${JSON.stringify(ignoredNow(checkout))}\n`);
+}
+
+/**
+ * The ignored paths a run added since the install. shortcut: a file added inside an ignored folder the install
+ * already made (such as node_modules) does not show; list files instead of folders if a case's runs write there.
+ */
+function addedIgnored(checkout: string): string[] {
+  const recorded: unknown = JSON.parse(readFileSync(ignoredRecord(checkout), 'utf8'));
+
+  if (!Array.isArray(recorded) || !recorded.every((entry) => typeof entry === 'string')) {
+    throw new Error(`${ignoredRecord(checkout)} is not a list of paths`);
+  }
+
+  const known = new Set(recorded);
+
+  return ignoredNow(checkout).filter((entry) => !known.has(entry));
+}
+
+/** Lists what a run changed in the checkout, ignored paths it added included as `!! <path>`; empty when clean. */
+export function changes(checkout: string): string {
+  return [git(checkout, ['status', '--porcelain']), ...addedIgnored(checkout).map((entry) => `!! ${entry}`)]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * Puts the checkout back at its head after a run: reverts tracked edits, deletes untracked files, and deletes the
+ * ignored paths the run added, keeping those the install left.
+ */
 export function resetCheckout(checkout: string): void {
   git(checkout, ['reset', '--hard', '--quiet', 'HEAD']);
   git(checkout, ['clean', '-fdq']);
+  const added = addedIgnored(checkout);
+
+  if (added.length > 0) {
+    git(checkout, ['clean', '-fdXq', '--', ...added]);
+  }
 }
 
 /**
@@ -103,6 +146,11 @@ export function prepareCheckout(entry: Case, dest: string, remote: string): void
 
     if (head !== entry.head) {
       throw new Error(`${dest} is at ${head}, not ${entry.head}`);
+    }
+
+    // A checkout prepared before the record existed takes its ignored files as they are now, before its next run.
+    if (!existsSync(ignoredRecord(dest))) {
+      recordIgnored(dest);
     }
 
     return;
@@ -132,12 +180,14 @@ export function prepareCheckout(entry: Case, dest: string, remote: string): void
 
     // An install can rewrite tracked files (Yarn reformats package.json); the review must see the head as committed.
     git(partial, ['reset', '--hard', '--quiet', 'HEAD']);
-    const left = changes(partial);
+  }
 
-    // Every run refuses a checkout with changes, so an install that leaves files git does not ignore fails here, once.
-    if (left !== '') {
-      throw new Error(`${entry.key}: "${entry.install}" left files that git does not ignore:\n${left}`);
-    }
+  recordIgnored(partial);
+  const left = changes(partial);
+
+  // Every run refuses a checkout with changes, so an install that leaves files git does not ignore fails here, once.
+  if (left !== '') {
+    throw new Error(`${entry.key}: "${entry.install}" left files that git does not ignore:\n${left}`);
   }
 
   renameSync(partial, dest);
