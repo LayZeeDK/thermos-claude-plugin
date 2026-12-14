@@ -11,6 +11,8 @@ Thermo-nuclear branch review for Claude Code agents: deep correctness and securi
 /plugin install thermos@thermos-claude-plugin
 ```
 
+The same marketplace has the [`thermos-experimental` plugin](../thermos-experimental/README.md), whose `/thermos-experimental:thermos-claude` runs these reviewers with instructions tuned for Claude 5.5 models and is measured against `/thermos`.
+
 ## Architecture
 
 ```mermaid
