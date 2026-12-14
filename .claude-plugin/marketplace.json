@@ -12,6 +12,13 @@
       "description": "Claude Code port of Cursor's Thermos: parallel thermo-nuclear branch review (deep bug/security/devex audit + strict maintainability rubric).",
       "category": "developer-tools",
       "tags": ["review", "quality", "shipping", "automation"]
+    },
+    {
+      "name": "thermos-experimental",
+      "source": "./plugins/thermos-experimental",
+      "description": "Experimental Thermos variants for measuring against the thermos plugin: the two thermo-nuclear reviewers with instructions tuned for Claude 5.5 models.",
+      "category": "developer-tools",
+      "tags": ["review", "quality", "experimental"]
     }
   ]
 }

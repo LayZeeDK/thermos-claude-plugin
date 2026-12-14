@@ -10,18 +10,21 @@ Claude Code-only frontmatter is fine when it makes upstream's intent work in Cla
 
 The one intentional divergence: no skill sets `disable-model-invocation: true`, because in Claude Code that field also blocks the Skill tool and `skills:` preloading. Keep it removed, including from new upstream skills.
 
+The porting rule binds `plugins/thermos` in full. `plugins/thermos-experimental` is generated from it by `tools/thermos-experimental-generator/`: its `claude-*` files and `thermos-claude` orchestrator reword upstream only through the overrides in `claude-overrides.ts`, each with its evidence, and a model-specific change sits in `sonnetOnlyOverrides` or `fableOnlyOverrides`, never tagged in the prose. Every change to those files goes through `claude-overrides.ts` and `npm run generate`, never a hand edit.
+
 ## Versioning and commits
 
 - Pick each Conventional Commit type by its SemVer effect on the public interface that the CHANGELOG preamble defines. Pull requests merge with a merge commit, so every commit's type lands on `main`.
 - Put the version bump and the CHANGELOG entry in their own commits, separate from the changes they describe.
+- `thermos-experimental` stays at `0.x.y` and never releases 1.0. A breaking change to it (a `!` commit) bumps its minor version, and every other change bumps its patch version.
 
 ## Upstream syncs
 
-Upstream syncs go through `/sync-from-cursor`. That skill sets `disable-model-invocation: true`, so ask the user to type it and let it drive the sync.
+Upstream syncs go through `/sync-from-cursor`. That skill sets `disable-model-invocation: true`, so ask the user to type it and let it drive the sync. It runs `npm run generate` to carry the upstream changes into `thermos-experimental`.
 
 ## Verification
 
-Verify plugin behaviour on Opus and Sonnet. Judge whether a reviewer agent received its rubric from the preloaded skill in its subagent transcript, not from the model's own answer.
+Verify plugin behaviour on Opus and Sonnet. Judge whether a reviewer agent received its rubric from the preloaded skill in its subagent transcript, not from the model's own answer. Fable works but is unmeasured: run no Fable evals, `claude --model fable -p` sessions, or other Fable measurements.
 
 Write maintainer scripts under `.claude/skills/` and `tools/` as TypeScript that Node.js runs directly (erasable syntax only), with `node:test` unit tests. Register table-driven tests with `muirTestEach` or `muirTestFor` from `@muirjs/madrox-node-test` instead of a loop of `it` calls: `muirTestEach` spreads each row into the callback's arguments when every row is an array and passes no test context, and `muirTestFor` passes the whole row and node:test's `TestContext`. Both deliberately mirror Vitest's `test.each` and `test.for`, title format included. Give each test its own state from a setup function it calls, as [SIFERS](https://medium.com/@kolodny/testing-with-sifers-c9d6bb5b362) describes, instead of `before` or `beforeEach` hooks that fill shared variables. Keep `npm run lint`, `npm run typecheck`, `npm test`, and `npm run mutate` passing, and the workflows passing [actionlint](https://github.com/rhysd/actionlint), which CI runs; mutation testing requires a 100% score with every mutant killed, and a `// Stryker disable` comment needs a reason that shows the mutant is equivalent. While adding tests for survivors, rerun one config with `npx stryker run <config> --incremental`, then confirm with a full run. Develop on the Node.js version in `.node-version` (`lts/krypton`, Node.js 24). `package.json` engines allows Node.js 22.18 and later, the oldest release that runs `.ts` files without flags, and CI also runs the latest Node.js 22. `npm run mutate` needs Node.js 22.20, 24.11 or 26.13 or a later release of that major, as `@muirjs/siryn-node-test` does; Claude Code's npm package supports Node.js 22 and later. CI runs on Linux too: before pushing a change that touches processes, paths or signals, run `npm run test:linux`, which runs `npm test` on the working tree in a Linux container (Docker required).
 
