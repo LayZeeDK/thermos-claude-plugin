@@ -389,7 +389,8 @@ describe('blind and score', { concurrency: true }, () => {
     assert.equal(brief.includes('{{'), false);
     assert.equal(brief.includes(`Input directory: \`${join(judge, 'c1')}\``), true);
     assert.equal(brief.includes(`The change: PR #1 of org/app (base ${base.slice(0, 10)}`), true);
-    assert.equal(brief.includes(`head ${'b'.repeat(10)}).\n`), true);
+    // A Windows checkout with core.autocrlf gives the template CRLF line endings.
+    assert.match(brief, /head b{10}\)\.\r?\n/);
     assert.equal(brief.includes(`Your output file: \`${join(judge, 'c1', 'verdicts.json')}\``), true);
     assert.equal(brief.includes(`checkout of the change's head: \`${join(ctx.root, 'repos', 'c1')}\``), true);
     assert.equal(brief.includes(`"diff": "c1"`), true);
