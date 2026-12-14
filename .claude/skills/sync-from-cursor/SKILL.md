@@ -90,7 +90,7 @@ Then review the working tree (`git status`, `git diff`) and commit the sync.
 **Transformed -- review and hand-port (step 5), never auto-apply:**
 - `plugins/thermos/skills/thermos/SKILL.md` (orchestration uses the Claude Code `Agent` tool with plugin-qualified `subagent_type` names; adds `argument-hint` and drops `disable-model-invocation`)
 - `plugins/thermos/agents/*.md` (Claude frontmatter `color`, plus `skills` to preload the matching rubric, and no `model`, like upstream; "Parent orchestration" swaps only the tool names)
-- `plugins/thermos/README.md` (port notice + Claude Code install commands)
+- `plugins/thermos/README.md` (port notice + Claude Code install commands + the pointer to `thermos-experimental`)
 - `plugins/thermos/.claude-plugin/plugin.json` and root `.claude-plugin/marketplace.json` (Claude manifest layout)
 - `plugins/thermos/LICENSE` (combined MIT: Cursor + porter)
 - `plugins/thermos/CHANGELOG.md`
