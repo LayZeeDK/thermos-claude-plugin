@@ -31,6 +31,10 @@ export interface FileSpec {
 }
 
 /** A prose change to one generated file, with the source that motivates it. */
+/**
+ * One prose change in a generated file: an edit that rewords upstream Thermos text for Claude 5.5, with the evidence
+ * for it. The generator applies the renames in each FileSpec, then these overrides.
+ */
 export interface Override {
   /** Output path of the generated file it changes. */
   readonly path: string;
