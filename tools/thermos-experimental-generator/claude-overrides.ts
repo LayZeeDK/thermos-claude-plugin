@@ -1,6 +1,8 @@
 // What /thermos-experimental:thermos-claude is made of: each generated file names the upstream-identical file in
 // plugins/thermos it comes from and the edits that rename it, and the override arrays hold the prose tuning, each
 // override with the evidence for it. Model tags live here, in the array an override sits in, never in the prose.
+// "Override pass 2026-12-13" in the evidence marks the rework of these overrides before 0.1.0, made after the first
+// `--effort low` eval round and a review of the generated agent instructions; "the low round" is that eval.
 
 /**
  * Changes an upstream file. `from` replaces its one occurrence with `to`; `line` replaces the one line that starts
